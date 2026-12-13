@@ -1,13 +1,12 @@
-%%%-------------------------------------------------------------------
-%%% @doc Staged `ProtoChunk` -> `#chunk_column{}` worldgen pipeline.
-%%%
-%%% Coordinates stage metadata (neighbor radii & ordering) and runs
-%%% per-chunk generation over `wg_noise_backend` into bulk-finalized
-%%% `#chunk_column{}` records ready for `chunk_manager` and packet
-%%% serialization.
-%%% @end
-%%%-------------------------------------------------------------------
 -module(wg_pipeline).
+-moduledoc """
+Staged `ProtoChunk` -> `#chunk_column{}` worldgen pipeline.
+
+Coordinates stage metadata (neighbor radii & ordering) and runs
+per-chunk generation over `wg_noise_backend` into bulk-finalized
+`#chunk_column{}` records ready for `chunk_manager` and packet
+serialization.
+""".
 
 -export([
     stages/0,
@@ -23,7 +22,7 @@
     generate_chunk/4
 ]).
 
-%% @doc Ordered list of vanilla chunk generation stages.
+-doc "Ordered list of vanilla chunk generation stages.".
 -spec stages() -> [worldgen_records:wg_stage()].
 stages() ->
     [
@@ -41,7 +40,7 @@ stages() ->
         full
     ].
 
-%% @doc Zero-based ordinal index of a `wg_stage()`.
+-doc "Zero-based ordinal index of a `wg_stage()`.".
 -spec stage_index(worldgen_records:wg_stage()) -> 0..11.
 stage_index(empty) -> 0;
 stage_index(structure_starts) -> 1;
@@ -57,7 +56,7 @@ stage_index(spawn) -> 10;
 stage_index(full) -> 11;
 stage_index(Other) -> error({unknown_stage, Other}).
 
-%% @doc Required neighbor chunk radius `R` for stage `S` (Section 3.5).
+-doc "Required neighbor chunk radius `R` for stage `S` (Section 3.5).".
 -spec stage_neighbor_radius(worldgen_records:wg_stage()) -> 0 | 1 | 8.
 stage_neighbor_radius(structure_references) -> 8;
 stage_neighbor_radius(features) -> 1;
@@ -66,12 +65,12 @@ stage_neighbor_radius(Stage) ->
     _ = stage_index(Stage),
     0.
 
-%% @doc Allocate an `empty` `#proto_chunk{}` using `wg_config:seed_config()`.
+-doc "Allocate an `empty` `#proto_chunk{}` using `wg_config:seed_config()`.".
 -spec new_proto_chunk(integer(), integer()) -> #worldgen_records:proto_chunk{}.
 new_proto_chunk(ChunkX, ChunkZ) ->
     new_proto_chunk(wg_config:seed_config(), ChunkX, ChunkZ).
 
-%% @doc Allocate an `empty` `#proto_chunk{}` from an explicit `#wg_seed_config{}`.
+-doc "Allocate an `empty` `#proto_chunk{}` from an explicit `#wg_seed_config{}`.".
 -spec new_proto_chunk(#worldgen_records:wg_seed_config{}, integer(), integer()) -> #worldgen_records:proto_chunk{}.
 new_proto_chunk(#worldgen_records:wg_seed_config{min_y = MinY, height = Height}, ChunkX, ChunkZ)
   when is_integer(ChunkX), is_integer(ChunkZ) ->
@@ -83,12 +82,12 @@ new_proto_chunk(#worldgen_records:wg_seed_config{min_y = MinY, height = Height},
         status = empty
     }.
 
-%% @doc Execute the `noise` stage on a `#proto_chunk{}` using the configured backend.
+-doc "Execute the `noise` stage on a `#proto_chunk{}` using the configured backend.".
 -spec run_noise_stage(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}) -> #worldgen_records:proto_chunk{}.
 run_noise_stage(ProtoChunk, SeedConfig) ->
     run_noise_stage(ProtoChunk, SeedConfig, #{}).
 
-%% @doc Execute the `noise` stage on a `#proto_chunk{}` with optional `#{noise_backend => Mod}`.
+-doc "Execute the `noise` stage on a `#proto_chunk{}` with optional `#{noise_backend => Mod}`.".
 -spec run_noise_stage(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}, map()) -> #worldgen_records:proto_chunk{}.
 run_noise_stage(
     #worldgen_records:proto_chunk{x = ChunkX, z = ChunkZ} = ProtoChunk,
@@ -127,7 +126,7 @@ run_noise_stage(
         sections = Sections
     }.
 
-%% @doc Finalize a `#proto_chunk{}` into a `#chunk_column{}` in one bulk pass per section.
+-doc "Finalize a `#proto_chunk{}` into a `#chunk_column{}` in one bulk pass per section.".
 -spec finalize_chunk(#worldgen_records:proto_chunk{}) -> #chunk_records:chunk_column{}.
 finalize_chunk(#worldgen_records:proto_chunk{
     x = ChunkX,
@@ -158,17 +157,17 @@ finalize_chunk(#worldgen_records:proto_chunk{
         chunk_sections = ChunkSections
     }.
 
-%% @doc Generate a `#chunk_column{}` for `{ChunkX, ChunkZ}` using `wg_config:seed_config()`.
+-doc "Generate a `#chunk_column{}` for `{ChunkX, ChunkZ}` using `wg_config:seed_config()`.".
 -spec generate_chunk(integer(), integer()) -> #chunk_records:chunk_column{}.
 generate_chunk(ChunkX, ChunkZ) ->
     generate_chunk(wg_config:seed_config(), ChunkX, ChunkZ).
 
-%% @doc Generate a `#chunk_column{}` using an explicit `#wg_seed_config{}`.
+-doc "Generate a `#chunk_column{}` using an explicit `#wg_seed_config{}`.".
 -spec generate_chunk(#worldgen_records:wg_seed_config{}, integer(), integer()) -> #chunk_records:chunk_column{}.
 generate_chunk(SeedConfig, ChunkX, ChunkZ) ->
     generate_chunk(SeedConfig, ChunkX, ChunkZ, #{}).
 
-%% @doc Generate a `#chunk_column{}` using an explicit `#wg_seed_config{}` and options.
+-doc "Generate a `#chunk_column{}` using an explicit `#wg_seed_config{}` and options.".
 -spec generate_chunk(#worldgen_records:wg_seed_config{}, integer(), integer(), map()) -> #chunk_records:chunk_column{}.
 generate_chunk(#worldgen_records:wg_seed_config{} = SeedConfig, ChunkX, ChunkZ, Opts)
   when is_integer(ChunkX), is_integer(ChunkZ), is_map(Opts) ->

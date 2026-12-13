@@ -26,9 +26,12 @@
 -define(DEFAULT_OVERWORLD_PATH, "registry/worldgen/noise_settings/overworld.json").
 -define(DEFAULT_NOISE_DIR, "registry/worldgen/noise").
 
-%% @doc Supervisor entry point for boot-once initialization.
-%% Returns ignore on success so sup proceeds synchronously without keeping
-%% an idle process alive.
+-doc """
+Supervisor entry point for boot-once initialization.
+
+Returns `ignore` on success so `sup` proceeds synchronously without keeping
+an idle process alive.
+""".
 -spec start_link() -> ignore | {error, term()}.
 start_link() ->
     case init() of
@@ -36,23 +39,28 @@ start_link() ->
         {error, Reason} -> {error, Reason}
     end.
 
-%% @doc Default worker cap leaving one scheduler responsive for player ticks and I/O.
+-doc "Default worker cap leaving one scheduler responsive for player ticks and I/O.".
 -spec default_max_workers() -> pos_integer().
 default_max_workers() ->
     max(1, erlang:system_info(schedulers_online) - 1).
 
-%% @doc Initialize worldgen configuration using application environment defaults.
+-doc "Initialize worldgen configuration using application environment defaults.".
 -spec init() -> ok | {error, term()}.
 init() ->
     init(#{}).
 
-%% @doc Initialize worldgen configuration with optional overrides:
-%% #{seed => integer(),
-%%   max_workers => pos_integer(),
-%%   overworld_settings_path => file:filename_all(),
-%%   noise_dir => file:filename_all(),
-%%   noise_backend => module(),
-%%   tags_dir => file:filename_all()}.
+-doc """
+Initialize worldgen configuration with optional overrides:
+
+```erlang
+#{seed => integer(),
+  max_workers => pos_integer(),
+  overworld_settings_path => file:filename_all(),
+  noise_dir => file:filename_all(),
+  noise_backend => module(),
+  tags_dir => file:filename_all()}.
+```
+""".
 -spec init(map()) -> ok | {error, term()}.
 init(Opts) when is_map(Opts) ->
     try
@@ -92,12 +100,12 @@ init(Opts) when is_map(Opts) ->
             {error, InvalidReason}
     end.
 
-%% @doc Check whether worldgen config has been initialized.
+-doc "Check whether worldgen config has been initialized.".
 -spec is_initialized() -> boolean().
 is_initialized() ->
     persistent_term:get(?PT_KEY, undefined) =/= undefined.
 
-%% @doc Return the full worldgen configuration map.
+-doc "Return the full worldgen configuration map.".
 -spec get() -> map().
 get() ->
     case persistent_term:get(?PT_KEY, undefined) of
@@ -105,27 +113,27 @@ get() ->
         Config -> Config
     end.
 
-%% @doc Return the configured world seed.
+-doc "Return the configured world seed.".
 -spec seed() -> integer().
 seed() ->
     maps:get(seed, get()).
 
-%% @doc Return the configured maximum concurrent generation workers.
+-doc "Return the configured maximum concurrent generation workers.".
 -spec max_workers() -> pos_integer().
 max_workers() ->
     maps:get(max_workers, get()).
 
-%% @doc Return the overworld noise_settings metadata map.
+-doc "Return the overworld `noise_settings` metadata map.".
 -spec overworld() -> map().
 overworld() ->
     maps:get(overworld, get()).
 
-%% @doc Return the `#wg_seed_config{}` for the overworld dimension.
+-doc "Return the `#wg_seed_config{}` for the overworld dimension.".
 -spec seed_config() -> #worldgen_records:wg_seed_config{}.
 seed_config() ->
     seed_config(overworld).
 
-%% @doc Return the `#wg_seed_config{}` for the requested dimension.
+-doc "Return the `#wg_seed_config{}` for the requested dimension.".
 -spec seed_config(atom()) -> #worldgen_records:wg_seed_config{}.
 seed_config(Dimension) ->
     SeedConfigs = maps:get(seed_configs, get()),
@@ -136,12 +144,14 @@ seed_config(Dimension) ->
            error({unknown_dimension, Dimension})
    end.
 
-%% @doc Return all loaded `#wg_noise_params{}` keyed by `<<"minecraft:...">>`.
+-doc """
+Return all loaded `#wg_noise_params{}` keyed by `<<"minecraft:...">>`.
+""".
 -spec noise_params() -> #{binary() => #worldgen_records:wg_noise_params{}}.
 noise_params() ->
     maps:get(noise_params, get()).
 
-%% @doc Return a single `#wg_noise_params{}` by name or raise an error.
+-doc "Return a single `#wg_noise_params{}` by name or raise an error.".
 -spec noise_params(binary()) -> #worldgen_records:wg_noise_params{}.
 noise_params(Name) when is_binary(Name) ->
     Params = noise_params(),
@@ -152,7 +162,7 @@ noise_params(Name) when is_binary(Name) ->
            error({unknown_noise_params, Name})
    end.
 
-%% @doc Return the configured noise/density backend module.
+-doc "Return the configured noise/density backend module.".
 -spec noise_backend() -> module().
 noise_backend() ->
     maps:get(noise_backend, get()).

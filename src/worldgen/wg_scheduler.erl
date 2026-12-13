@@ -1,16 +1,15 @@
-%%%-------------------------------------------------------------------
-%%% @doc Bounded-concurrency chunk worldgen scheduler.
-%%%
-%%% Provides:
-%%%   - Worker pool cap (default max(1, schedulers_online - 1)) so
-%%%     player 20 TPS ticks and packet I/O remain responsive.
-%%%   - Priority queue ranked by squared Euclidean distance to the
-%%%     nearest tracked player chunk (or explicit numeric priority).
-%%%   - Exclusive coordinate leases (single or 3x3 region) without
-%%%     head-of-line blocking for non-overlapping jobs.
-%%% @end
-%%%-------------------------------------------------------------------
 -module(wg_scheduler).
+-moduledoc """
+Bounded-concurrency chunk worldgen scheduler.
+
+Provides:
+- Worker pool cap (default `max(1, schedulers_online - 1)`) so
+  player 20 TPS ticks and packet I/O remain responsive.
+- Priority queue ranked by squared Euclidean distance to the
+  nearest tracked player chunk (or explicit numeric priority).
+- Exclusive coordinate leases (single or 3x3 region) without
+  head-of-line blocking for non-overlapping jobs.
+""".
 -behaviour(gen_server).
 
 %% Lifecycle & config

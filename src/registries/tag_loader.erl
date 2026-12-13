@@ -4,7 +4,7 @@
     load_all_tags/0
 ]).
 
-%% @doc Load all tags from registry/tags/ directory and format for minecraft:update_tags packet.
+-doc "Load all tags from `registry/tags/` directory and format for `minecraft:update_tags` packet.".
 -spec load_all_tags() -> list().
 load_all_tags() ->
     RegMap = load_vanilla_registries_map(),

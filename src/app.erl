@@ -1,9 +1,7 @@
-%%%-------------------------------------------------------------------
-%% @doc mylib public API
-%% @end
-%%%-------------------------------------------------------------------
-
 -module(app).
+-moduledoc """
+Adamantum OTP application public API.
+""".
 
 -behaviour(application).
 

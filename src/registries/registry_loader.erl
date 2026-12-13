@@ -43,12 +43,12 @@ required_registries() ->
         {"minecraft:zombie_nautilus_variant", "registry/zombie_nautilus_variant"}
     ].
 
-%% @doc Load all 11 required registries from the registry/ directory.
+-doc "Load all required registries from the `registry/` directory.".
 -spec load_all_registries() -> [{string(), list()}].
 load_all_registries() ->
     [ {RegId, load_registry(RegId, DirPath)} || {RegId, DirPath} <- required_registries() ].
 
-%% @doc Load a single registry from a directory containing JSON files.
+-doc "Load a single registry from a directory containing JSON files.".
 -spec load_registry(string(), string()) -> list().
 load_registry(_RegId, DirPath) ->
     case file:list_dir(DirPath) of
@@ -67,7 +67,7 @@ load_registry(_RegId, DirPath) ->
             []
     end.
 
-%% @doc Helper to get entry names (in order) for a registry.
+-doc "Helper to get entry names (in order) for a registry.".
 -spec get_registry_entry_names(string()) -> [string()].
 get_registry_entry_names(RegId) ->
     case lists:keyfind(RegId, 1, required_registries()) of
@@ -83,7 +83,7 @@ get_registry_entry_names(RegId) ->
             []
     end.
 
-%% @doc Helper to send all registry_data packets to a player state.
+-doc "Helper to send all `registry_data` packets to a player state.".
 -spec send_all_registries(term()) -> ok.
 send_all_registries(State) ->
     Registries = load_all_registries(),

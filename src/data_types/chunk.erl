@@ -212,9 +212,11 @@ set_in_container(Kind, Index, Value, #chunk_records:paletted_container{type = in
 set_in_container(_Kind, Index, Value, #chunk_records:paletted_container{type = direct, data = Data} = Palette) ->
     Palette#chunk_records:paletted_container{data = array:set(Index, Value, Data)}.
 
-%% @doc Build a `#chunk_section{}` in a single pass from either `{uniform, BlockId}`
-%% or a 4,096-entry block state ID list (indexed `X + (Z bsl 4) + (Y bsl 8)`),
-%% paired with either a single biome ID or a 64-entry biome ID list.
+-doc """
+Build a `#chunk_section{}` in a single pass from either `{uniform, BlockId}`
+or a 4,096-entry block state ID list (indexed `X + (Z bsl 4) + (Y bsl 8)`),
+paired with either a single biome ID or a 64-entry biome ID list.
+""".
 build_section_from_blocks(Blocks, Biomes) ->
     UseWgBlocks = wg_blocks:is_initialized(),
     {NonAirBlocks, FluidCount, BlockContainer} = build_block_container(Blocks, UseWgBlocks),

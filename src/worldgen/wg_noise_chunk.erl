@@ -1,13 +1,12 @@
-%%%-------------------------------------------------------------------
-%%% @doc Pure-Erlang `wg_noise_backend` implementation and cell-grid
-%%% trilinear interpolation helpers.
-%%%
-%%% Provides the baseline pure-functional `(SeedConfig, ChunkX, ChunkZ)`
-%%% evaluator and canonical packed-float accessors used by `wg_pipeline`
-%%% (and later by `wg_density` / `wg_noise_router` in Phases 1-3).
-%%% @end
-%%%-------------------------------------------------------------------
 -module(wg_noise_chunk).
+-moduledoc """
+Pure-Erlang `wg_noise_backend` implementation and cell-grid
+trilinear interpolation helpers.
+
+Provides the baseline pure-functional `(SeedConfig, ChunkX, ChunkZ)`
+evaluator and canonical packed-float accessors used by `wg_pipeline`
+(and later by `wg_density` / `wg_noise_router` in Phases 1-3).
+""".
 -behaviour(wg_noise_backend).
 
 -export([
@@ -18,10 +17,13 @@
     sample_block_density/4
 ]).
 
-%% @doc Evaluate chunk density grid and aquifer inputs in pure Erlang.
-%% Baseline implementation models flat sea-level density
-%% (`SeaLevel - WorldY`) so terrain parity layers can drop directly into
-%% corner evaluation without changing the grid or pipeline boundary.
+-doc """
+Evaluate chunk density grid and aquifer inputs in pure Erlang.
+
+Baseline implementation models flat sea-level density
+(`SeaLevel - WorldY`) so terrain parity layers can drop directly into
+corner evaluation without changing the grid or pipeline boundary.
+""".
 -spec evaluate_chunk(#worldgen_records:wg_seed_config{}, integer(), integer()) ->
     {#worldgen_records:wg_density_grid{}, #worldgen_records:wg_aquifer_inputs{}}.
 evaluate_chunk(
@@ -59,7 +61,7 @@ evaluate_chunk(
     },
     {Grid, AquiferInputs}.
 
-%% @doc Compute the linear float index into `final_density` for a cell corner.
+-doc "Compute the linear float index into `final_density` for a cell corner.".
 -spec corner_index(#worldgen_records:wg_density_grid{}, non_neg_integer(), non_neg_integer(), non_neg_integer()) ->
     non_neg_integer().
 corner_index(
@@ -72,7 +74,7 @@ corner_index(
        CornerZ >= 0, CornerZ < CornerXZ ->
     (CornerX * CornerXZ + CornerZ) * CornerY + CornerYIdx.
 
-%% @doc Read a corner density float from `#wg_density_grid.final_density`.
+-doc "Read a corner density float from `#wg_density_grid.final_density`.".
 -spec get_corner_density(#worldgen_records:wg_density_grid{}, non_neg_integer(), non_neg_integer(), non_neg_integer()) ->
     float().
 get_corner_density(#worldgen_records:wg_density_grid{final_density = Bin} = Grid, CornerX, CornerYIdx, CornerZ) ->
@@ -80,7 +82,7 @@ get_corner_density(#worldgen_records:wg_density_grid{final_density = Bin} = Grid
     <<_:ByteOffset/binary, Val:64/big-float, _/binary>> = Bin,
     Val.
 
-%% @doc Read a column corner value from `#wg_density_grid.preliminary_surface_level`.
+-doc "Read a column corner value from `#wg_density_grid.preliminary_surface_level`.".
 -spec get_preliminary_surface(#worldgen_records:wg_density_grid{}, non_neg_integer(), non_neg_integer()) ->
     float().
 get_preliminary_surface(
@@ -92,8 +94,11 @@ get_preliminary_surface(
     <<_:ByteOffset/binary, Val:64/big-float, _/binary>> = Bin,
     Val.
 
-%% @doc Sample trilinearly interpolated density for a block inside the chunk.
-%% `LocalX` and `LocalZ` are in `0..15`; `WorldY` is in `MinY..(MinY + Height - 1)`.
+-doc """
+Sample trilinearly interpolated density for a block inside the chunk.
+
+`LocalX` and `LocalZ` are in `0..15`; `WorldY` is in `MinY..(MinY + Height - 1)`.
+""".
 -spec sample_block_density(#worldgen_records:wg_density_grid{}, 0..15, integer(), 0..15) -> float().
 sample_block_density(
     #worldgen_records:wg_density_grid{

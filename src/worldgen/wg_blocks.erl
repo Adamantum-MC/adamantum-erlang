@@ -1,13 +1,12 @@
-%%%-------------------------------------------------------------------
-%%% @doc Fast persistent_term-backed block state IDs and O(1) predicates.
-%%%
-%%% Wraps `block_type_registry` and `block_properties_registry` into a
-%%% compact byte-per-state bitmask table, contiguous ID-range index, and
-%%% pre-resolved common terrain block state IDs stored once in
-%%% `persistent_term`.
-%%% @end
-%%%-------------------------------------------------------------------
 -module(wg_blocks).
+-moduledoc """
+Fast `persistent_term`-backed block state IDs and O(1) predicates.
+
+Wraps `block_type_registry` and `block_properties_registry` into a
+compact byte-per-state bitmask table, contiguous ID-range index, and
+pre-resolved common terrain block state IDs stored once in
+`persistent_term`.
+""".
 
 %% Lifecycle
 -export([

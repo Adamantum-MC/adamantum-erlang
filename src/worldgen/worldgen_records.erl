@@ -1,8 +1,7 @@
-%%%-------------------------------------------------------------------
-%%% @doc Shared records and types for the worldgen subsystem (`src/worldgen/`).
-%%% @end
-%%%-------------------------------------------------------------------
 -module(worldgen_records).
+-moduledoc """
+Shared records and types for the worldgen subsystem (`src/worldgen/`).
+""".
 -export_type([wg_stage/0]).
 -export_record([
     wg_noise_params,

@@ -1,9 +1,7 @@
-%%%-------------------------------------------------------------------
-%% @doc mylib top level supervisor.
-%% @end
-%%%-------------------------------------------------------------------
-
 -module(sup).
+-moduledoc """
+Adamantum top-level supervisor.
+""".
 
 -behaviour(supervisor).
 

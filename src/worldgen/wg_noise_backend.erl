@@ -1,14 +1,12 @@
-%%%-------------------------------------------------------------------
-%%% @doc NIF-swappable pure-functional boundary for chunk noise/density
-%%% evaluation.
-%%%
-%%% Any backend implementing `evaluate_chunk/3` takes `#wg_seed_config{}`
-%%% and chunk coordinates `{ChunkX, ChunkZ}` and returns a validated
-%%% `{#wg_density_grid{}, #wg_aquifer_inputs{}}` tuple using packed
-%%% 64-bit big-endian IEEE-754 float binaries.
-%%% @end
-%%%-------------------------------------------------------------------
 -module(wg_noise_backend).
+-moduledoc """
+NIF-swappable pure-functional boundary for chunk noise/density evaluation.
+
+Any backend implementing `evaluate_chunk/3` takes `#wg_seed_config{}`
+and chunk coordinates `{ChunkX, ChunkZ}` and returns a validated
+`{#wg_density_grid{}, #wg_aquifer_inputs{}}` tuple using packed
+64-bit big-endian IEEE-754 float binaries.
+""".
 
 -callback evaluate_chunk(
     SeedConfig :: #worldgen_records:wg_seed_config{},
@@ -24,9 +22,11 @@
     validate_output/4
 ]).
 
-%% @doc Evaluate chunk density and aquifer inputs using the configured
-%% noise backend (defaults to `wg_noise_chunk` if `wg_config` is not
-%% initialized).
+-doc """
+Evaluate chunk density and aquifer inputs using the configured
+noise backend (defaults to `wg_noise_chunk` if `wg_config` is not
+initialized).
+""".
 -spec evaluate_chunk(#worldgen_records:wg_seed_config{}, integer(), integer()) ->
     {#worldgen_records:wg_density_grid{}, #worldgen_records:wg_aquifer_inputs{}}.
 evaluate_chunk(SeedConfig, ChunkX, ChunkZ) ->
@@ -36,8 +36,10 @@ evaluate_chunk(SeedConfig, ChunkX, ChunkZ) ->
     end,
     evaluate_chunk(BackendMod, SeedConfig, ChunkX, ChunkZ).
 
-%% @doc Evaluate chunk density and aquifer inputs via `BackendMod` and
-%% validate the canonical output contract.
+-doc """
+Evaluate chunk density and aquifer inputs via `BackendMod` and
+validate the canonical output contract.
+""".
 -spec evaluate_chunk(module(), #worldgen_records:wg_seed_config{}, integer(), integer()) ->
     {#worldgen_records:wg_density_grid{}, #worldgen_records:wg_aquifer_inputs{}}.
 evaluate_chunk(BackendMod, #worldgen_records:wg_seed_config{} = SeedConfig, ChunkX, ChunkZ)
@@ -50,8 +52,10 @@ evaluate_chunk(BackendMod, #worldgen_records:wg_seed_config{} = SeedConfig, Chun
             error({invalid_noise_backend_output, BackendMod, Reason})
     end.
 
-%% @doc Compute `{CellCountXZ, CellCountY, CornerCountXZ, CornerCountY}`
-%% for a `#wg_seed_config{}`.
+-doc """
+Compute `{CellCountXZ, CellCountY, CornerCountXZ, CornerCountY}`
+for a `#wg_seed_config{}`.
+""".
 -spec grid_dimensions(#worldgen_records:wg_seed_config{}) ->
     {pos_integer(), pos_integer(), pos_integer(), pos_integer()}.
 grid_dimensions(#worldgen_records:wg_seed_config{height = Height, cell_width = CellW, cell_height = CellH}) ->
@@ -59,8 +63,10 @@ grid_dimensions(#worldgen_records:wg_seed_config{height = Height, cell_width = C
     CellCountY = Height div CellH,
     {CellCountXZ, CellCountY, CellCountXZ + 1, CellCountY + 1}.
 
-%% @doc Validate that a backend result matches the canonical NIF-ready
-%% `#wg_density_grid{}` and `#wg_aquifer_inputs{}` contract.
+-doc """
+Validate that a backend result matches the canonical NIF-ready
+`#wg_density_grid{}` and `#wg_aquifer_inputs{}` contract.
+""".
 -spec validate_output(#worldgen_records:wg_seed_config{}, integer(), integer(), term()) ->
     ok | {error, term()}.
 validate_output(

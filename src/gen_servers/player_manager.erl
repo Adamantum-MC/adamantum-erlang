@@ -29,18 +29,18 @@ setup() ->
 clear_player_table() ->
     mnesia:clear_table(db_player).
 
-%% @doc Insert or overwrite a #db_player{} row. Key is uuid.
+-doc "Insert or overwrite a `#db_player{}` row. Key is `uuid`.".
 insert_player(#db_player{uuid = Uuid} = Player) when is_binary(Uuid) ->
     mnesia:dirty_write(Player).
 
-%% @doc Lookup by uuid. Returns {ok, #db_player{}} | {error, not_found}.
+-doc "Lookup by `uuid`. Returns `{ok, #db_player{}} | {error, not_found}`.".
 get_player(Uuid) when is_binary(Uuid) ->
     case mnesia:dirty_read({db_player, Uuid}) of
         [] -> {error, not_found};
         [Player] -> {ok, Player}
     end.
 
-%% @doc Like world_manager:check_if_chunk_exists/2.
+-doc "Like `world_manager:check_if_chunk_exists/2`.".
 check_if_player_exists(Uuid) when is_binary(Uuid) ->
     case mnesia:dirty_read({db_player, Uuid}) of
         [] -> {false, undefined};
