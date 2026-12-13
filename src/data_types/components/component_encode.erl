@@ -1,6 +1,5 @@
 -module(component_encode).
 
--include("src/data_types/components/component_records.hrl").
 -export([
 	 encode_component/2
 	]).
@@ -372,7 +371,7 @@ encode_painting_variant(#{asset_id := AssetId, width := Width, height := Height,
     AuthorBin = encode:encode_type(Author, string),
     <<TagBin/binary, AssetBin/binary, WidthBin/binary, HeightBin/binary, TitleBin/binary, AuthorBin/binary>>.
 
-encode_trim(#trim{material = Material, pattern = Pattern}) ->
+encode_trim(#component_records:trim{material = Material, pattern = Pattern}) ->
     MatBin = encode:encode_type(Material, {id_or_x, trim_material}),
     PatBin = encode:encode_type(Pattern, {id_or_x, trim_pattern}),
     <<MatBin/binary, PatBin/binary>>;
@@ -381,7 +380,7 @@ encode_trim(#{material := Material, pattern := Pattern}) ->
     PatBin = encode:encode_type(Pattern, {id_or_x, trim_pattern}),
     <<MatBin/binary, PatBin/binary>>.
 
-encode_trim_material(#trim_material{suffix = Suffix, overrides = Overrides, description = Description}) ->
+encode_trim_material(#component_records:trim_material{suffix = Suffix, overrides = Overrides, description = Description}) ->
     SuffixBin = encode:encode_type(Suffix, string),
     OverridesBin = encode:encode_type(Overrides, {prefixed_array, [identifier, string]}),
     DescBin = encode:encode_type(Description, text_component),
@@ -392,7 +391,7 @@ encode_trim_material(#{suffix := Suffix, overrides := Overrides, description := 
     DescBin = encode:encode_type(Description, text_component),
     <<SuffixBin/binary, OverridesBin/binary, DescBin/binary>>.
 
-encode_trim_pattern(#trim_pattern{asset_name = AssetName, template_item = TemplateItem, description = Description, is_decal = Decal}) ->
+encode_trim_pattern(#component_records:trim_pattern{asset_name = AssetName, template_item = TemplateItem, description = Description, is_decal = Decal}) ->
     AssetBin = encode:encode_type(AssetName, string),
     ItemBin = encode:encode_type(TemplateItem, varint),
     DescBin = encode:encode_type(Description, text_component),
@@ -405,7 +404,7 @@ encode_trim_pattern(#{asset_name := AssetName, template_item := TemplateItem, de
     DecalBin = encode:encode_type(Decal, bool),
     <<AssetBin/binary, ItemBin/binary, DescBin/binary, DecalBin/binary>>.
 
-encode_block_predicate(#block_predicate{
+encode_block_predicate(#component_records:block_predicate{
 	blocks = Blocks,
 	properties = Properties,
 	nbt = NBT,
@@ -486,7 +485,7 @@ encode_partial_data_component_matcher({Type, Predicate}) ->
 firework_explosion_shapes() ->
     [small_ball, large_ball, star, creeper, burst].
 
-encode_firework_explosion(#firework_explosion{
+encode_firework_explosion(#component_records:firework_explosion{
     shape = Shape,
     colors = Colors,
     fade_colors = FadeColors,
@@ -518,7 +517,7 @@ encode_firework_explosion(Shape, Colors, FadeColors, HasTrail, HasTwinkle) ->
     TwinkleBin = encode:encode_type(HasTwinkle, bool),
     <<ShapeBin/binary, ColorsBin/binary, FadeColorsBin/binary, TrailBin/binary, TwinkleBin/binary>>.
 
-encode_potion_effect(#potion_effect{id = Id, details = Details}) ->
+encode_potion_effect(#component_records:potion_effect{id = Id, details = Details}) ->
     encode_potion_effect(Id, Details);
 encode_potion_effect(#{id := Id, details := Details}) ->
     encode_potion_effect(Id, Details);
@@ -555,7 +554,7 @@ encode_potion_effect(Id, Details) ->
     DetailBin = encode_potion_effect_detail(Details),
     <<IdBin/binary, DetailBin/binary>>.
 
-encode_potion_effect_detail(#potion_effect_detail{
+encode_potion_effect_detail(#component_records:potion_effect_detail{
     amplifier = Amplifier,
     duration = Duration,
     ambient = Ambient,
@@ -591,7 +590,7 @@ encode_potion_effect_detail(Amplifier, Duration, Ambient, ShowParticles, ShowIco
     HiddenBin = encode:encode_type(HiddenEffect, {prefixed_optional, potion_effect_detail}),
     <<AmpBin/binary, DurBin/binary, AmbBin/binary, PartBin/binary, IconBin/binary, HiddenBin/binary>>.
 
-encode_consume_effect(#consume_effect{
+encode_consume_effect(#component_records:consume_effect{
     effect_type = EffectType,
     effects = Effects,
     probability = Probability,
@@ -666,7 +665,7 @@ get_field(Key, Map, Default) when is_map(Map) ->
 get_field(_Key, _Other, Default) ->
     Default.
 
-encode_instrument(#instrument{
+encode_instrument(#component_records:instrument{
     sound_event = SoundEvent,
     use_duration = UseDuration,
     range = Range,
@@ -694,7 +693,7 @@ encode_instrument(SoundEvent, UseDuration, Range, Description) ->
     DescBin = encode:encode_type(Description, text_component),
     <<SoundBin/binary, UseDurBin/binary, RangeBin/binary, DescBin/binary>>.
 
-encode_jukebox_song(#jukebox_song{
+encode_jukebox_song(#component_records:jukebox_song{
     sound_event = SoundEvent,
     description = Description,
     duration = Duration,
@@ -722,7 +721,7 @@ encode_jukebox_song(SoundEvent, Description, Duration, Output) ->
     OutputBin = encode:encode_type(Output, varint),
     <<SoundBin/binary, DescBin/binary, DurBin/binary, OutputBin/binary>>.
 
-encode_banner_pattern(#banner_pattern{
+encode_banner_pattern(#component_records:banner_pattern{
     asset_id = AssetId,
     translation_key = TranslationKey
 }) ->
@@ -753,152 +752,152 @@ map_post_processing_types() -> [lock, scale].
 equippable_slots() -> [mainhand, feet, legs, chest, head, offhand, body].
 swing_animation_types() -> [none, whack, stab].
 
-encode_custom_name(#custom_name{name = Name}) -> encode:encode_type(Name, text_component);
+encode_custom_name(#component_records:custom_name{name = Name}) -> encode:encode_type(Name, text_component);
 encode_custom_name(#{name := Name}) -> encode:encode_type(Name, text_component);
 encode_custom_name(Name) -> encode:encode_type(Name, text_component).
 
-encode_item_name(#item_name{name = Name}) -> encode:encode_type(Name, text_component);
+encode_item_name(#component_records:item_name{name = Name}) -> encode:encode_type(Name, text_component);
 encode_item_name(#{name := Name}) -> encode:encode_type(Name, text_component);
 encode_item_name(Name) -> encode:encode_type(Name, text_component).
 
-encode_item_model(#item_model{model = Model}) -> encode:encode_type(Model, identifier);
+encode_item_model(#component_records:item_model{model = Model}) -> encode:encode_type(Model, identifier);
 encode_item_model(#{model := Model}) -> encode:encode_type(Model, identifier);
 encode_item_model(Model) -> encode:encode_type(Model, identifier).
 
-encode_lore(#lore{lines = Lines}) -> encode:encode_type(Lines, {prefixed_array, text_component});
+encode_lore(#component_records:lore{lines = Lines}) -> encode:encode_type(Lines, {prefixed_array, text_component});
 encode_lore(#{lines := Lines}) -> encode:encode_type(Lines, {prefixed_array, text_component});
 encode_lore(Lines) when is_list(Lines) -> encode:encode_type(Lines, {prefixed_array, text_component}).
 
-encode_rarity(#rarity{rarity = Rarity}) -> encode:encode_type(Rarity, {enum, varint, rarity_values()});
+encode_rarity(#component_records:rarity{rarity = Rarity}) -> encode:encode_type(Rarity, {enum, varint, rarity_values()});
 encode_rarity(#{rarity := Rarity}) -> encode:encode_type(Rarity, {enum, varint, rarity_values()});
 encode_rarity(Rarity) -> encode:encode_type(Rarity, {enum, varint, rarity_values()}).
 
-encode_tooltip_style(#tooltip_style{style = Style}) -> encode:encode_type(Style, identifier);
+encode_tooltip_style(#component_records:tooltip_style{style = Style}) -> encode:encode_type(Style, identifier);
 encode_tooltip_style(#{style := Style}) -> encode:encode_type(Style, identifier);
 encode_tooltip_style(Style) -> encode:encode_type(Style, identifier).
 
-encode_note_block_sound(#note_block_sound{sound = Sound}) -> encode:encode_type(Sound, identifier);
+encode_note_block_sound(#component_records:note_block_sound{sound = Sound}) -> encode:encode_type(Sound, identifier);
 encode_note_block_sound(#{sound := Sound}) -> encode:encode_type(Sound, identifier);
 encode_note_block_sound(Sound) -> encode:encode_type(Sound, identifier).
 
-encode_repair_cost(#repair_cost{cost = Cost}) -> encode:encode_type(Cost, varint);
+encode_repair_cost(#component_records:repair_cost{cost = Cost}) -> encode:encode_type(Cost, varint);
 encode_repair_cost(#{cost := Cost}) -> encode:encode_type(Cost, varint);
 encode_repair_cost(Cost) when is_integer(Cost) -> encode:encode_type(Cost, varint).
 
-encode_creative_slot_lock(#creative_slot_lock{}) -> <<>>;
+encode_creative_slot_lock(#component_records:creative_slot_lock{}) -> <<>>;
 encode_creative_slot_lock(_) -> <<>>.
 
-encode_enchantment_glint_override(#enchantment_glint_override{has_glint = HasGlint}) -> encode:encode_type(HasGlint, bool);
+encode_enchantment_glint_override(#component_records:enchantment_glint_override{has_glint = HasGlint}) -> encode:encode_type(HasGlint, bool);
 encode_enchantment_glint_override(#{has_glint := HasGlint}) -> encode:encode_type(HasGlint, bool);
 encode_enchantment_glint_override(HasGlint) when is_boolean(HasGlint) -> encode:encode_type(HasGlint, bool).
 
-encode_glider(#glider{}) -> <<>>;
+encode_glider(#component_records:glider{}) -> <<>>;
 encode_glider(_) -> <<>>.
 
-encode_enchantable(#enchantable{value = Value}) -> encode:encode_type(Value, varint);
+encode_enchantable(#component_records:enchantable{value = Value}) -> encode:encode_type(Value, varint);
 encode_enchantable(#{value := Value}) -> encode:encode_type(Value, varint);
 encode_enchantable(Value) when is_integer(Value) -> encode:encode_type(Value, varint).
 
-encode_map_id(#map_id{id = Id}) -> encode:encode_type(Id, varint);
+encode_map_id(#component_records:map_id{id = Id}) -> encode:encode_type(Id, varint);
 encode_map_id(#{id := Id}) -> encode:encode_type(Id, varint);
 encode_map_id(Id) when is_integer(Id) -> encode:encode_type(Id, varint).
 
-encode_ominous_bottle_amplifier(#ominous_bottle_amplifier{amplifier = Amp}) -> encode:encode_type(Amp, varint);
+encode_ominous_bottle_amplifier(#component_records:ominous_bottle_amplifier{amplifier = Amp}) -> encode:encode_type(Amp, varint);
 encode_ominous_bottle_amplifier(#{amplifier := Amp}) -> encode:encode_type(Amp, varint);
 encode_ominous_bottle_amplifier(Amp) when is_integer(Amp) -> encode:encode_type(Amp, varint).
 
-encode_potion_duration_scale(#potion_duration_scale{scale = Scale}) -> encode:encode_type(Scale, float);
+encode_potion_duration_scale(#component_records:potion_duration_scale{scale = Scale}) -> encode:encode_type(Scale, float);
 encode_potion_duration_scale(#{scale := Scale}) -> encode:encode_type(Scale, float);
 encode_potion_duration_scale(Scale) when is_number(Scale) -> encode:encode_type(Scale, float).
 
-encode_additional_trade_cost(#additional_trade_cost{cost = Cost}) -> encode:encode_type(Cost, varint);
+encode_additional_trade_cost(#component_records:additional_trade_cost{cost = Cost}) -> encode:encode_type(Cost, varint);
 encode_additional_trade_cost(#{cost := Cost}) -> encode:encode_type(Cost, varint);
 encode_additional_trade_cost(Cost) when is_integer(Cost) -> encode:encode_type(Cost, varint).
 
-encode_minimum_attack_charge(#minimum_attack_charge{charge = Charge}) -> encode:encode_type(Charge, float);
+encode_minimum_attack_charge(#component_records:minimum_attack_charge{charge = Charge}) -> encode:encode_type(Charge, float);
 encode_minimum_attack_charge(#{charge := Charge}) -> encode:encode_type(Charge, float);
 encode_minimum_attack_charge(Charge) when is_number(Charge) -> encode:encode_type(Charge, float).
 
-encode_intangible_projectile(#intangible_projectile{data = Data}) -> encode:encode_type(Data, nbt);
+encode_intangible_projectile(#component_records:intangible_projectile{data = Data}) -> encode:encode_type(Data, nbt);
 encode_intangible_projectile(#{data := Data}) -> encode:encode_type(Data, nbt);
 encode_intangible_projectile(Data) -> encode:encode_type(Data, nbt).
 
-encode_map_decorations(#map_decorations{data = Data}) -> encode:encode_type(Data, nbt);
+encode_map_decorations(#component_records:map_decorations{data = Data}) -> encode:encode_type(Data, nbt);
 encode_map_decorations(#{data := Data}) -> encode:encode_type(Data, nbt);
 encode_map_decorations(Data) -> encode:encode_type(Data, nbt).
 
-encode_debug_stick_state(#debug_stick_state{data = Data}) -> encode:encode_type(Data, nbt);
+encode_debug_stick_state(#component_records:debug_stick_state{data = Data}) -> encode:encode_type(Data, nbt);
 encode_debug_stick_state(#{data := Data}) -> encode:encode_type(Data, nbt);
 encode_debug_stick_state(Data) -> encode:encode_type(Data, nbt).
 
-encode_bucket_entity_data(#bucket_entity_data{data = Data}) -> encode:encode_type(Data, nbt);
+encode_bucket_entity_data(#component_records:bucket_entity_data{data = Data}) -> encode:encode_type(Data, nbt);
 encode_bucket_entity_data(#{data := Data}) -> encode:encode_type(Data, nbt);
 encode_bucket_entity_data(Data) -> encode:encode_type(Data, nbt).
 
-encode_lock(#lock{key = Key}) -> encode:encode_type(Key, nbt);
+encode_lock(#component_records:lock{key = Key}) -> encode:encode_type(Key, nbt);
 encode_lock(#{key := Key}) -> encode:encode_type(Key, nbt);
 encode_lock(Key) -> encode:encode_type(Key, nbt).
 
-encode_container_loot(#container_loot{data = Data}) -> encode:encode_type(Data, nbt);
+encode_container_loot(#component_records:container_loot{data = Data}) -> encode:encode_type(Data, nbt);
 encode_container_loot(#{data := Data}) -> encode:encode_type(Data, nbt);
 encode_container_loot(Data) -> encode:encode_type(Data, nbt).
 
-encode_recipes(#recipes{data = Data}) -> encode:encode_type(Data, nbt);
+encode_recipes(#component_records:recipes{data = Data}) -> encode:encode_type(Data, nbt);
 encode_recipes(#{data := Data}) -> encode:encode_type(Data, nbt);
 encode_recipes(Data) -> encode:encode_type(Data, nbt).
 
-encode_dyed_color(#dyed_color{color = Color}) -> encode:encode_type(Color, int);
+encode_dyed_color(#component_records:dyed_color{color = Color}) -> encode:encode_type(Color, int);
 encode_dyed_color(#{color := Color}) -> encode:encode_type(Color, int);
 encode_dyed_color(Color) when is_integer(Color) -> encode:encode_type(Color, int).
 
-encode_map_color(#map_color{color = Color}) -> encode:encode_type(Color, int);
+encode_map_color(#component_records:map_color{color = Color}) -> encode:encode_type(Color, int);
 encode_map_color(#{color := Color}) -> encode:encode_type(Color, int);
 encode_map_color(Color) when is_integer(Color) -> encode:encode_type(Color, int).
 
-encode_map_post_processing(#map_post_processing{processing_type = Type}) -> encode:encode_type(Type, {enum, varint, map_post_processing_types()});
+encode_map_post_processing(#component_records:map_post_processing{processing_type = Type}) -> encode:encode_type(Type, {enum, varint, map_post_processing_types()});
 encode_map_post_processing(#{processing_type := Type}) -> encode:encode_type(Type, {enum, varint, map_post_processing_types()});
 encode_map_post_processing(Type) -> encode:encode_type(Type, {enum, varint, map_post_processing_types()}).
 
-encode_base_color(#base_color{color = Color}) -> encode:encode_type(Color, {enum, varint, dye_colors()});
+encode_base_color(#component_records:base_color{color = Color}) -> encode:encode_type(Color, {enum, varint, dye_colors()});
 encode_base_color(#{color := Color}) -> encode:encode_type(Color, {enum, varint, dye_colors()});
 encode_base_color(Color) -> encode:encode_type(Color, {enum, varint, dye_colors()}).
 
-encode_charged_projectiles(#charged_projectiles{projectiles = Projectiles}) -> encode:encode_type(Projectiles, {prefixed_array, slot});
+encode_charged_projectiles(#component_records:charged_projectiles{projectiles = Projectiles}) -> encode:encode_type(Projectiles, {prefixed_array, slot});
 encode_charged_projectiles(#{projectiles := Projectiles}) -> encode:encode_type(Projectiles, {prefixed_array, slot});
 encode_charged_projectiles(Projectiles) when is_list(Projectiles) -> encode:encode_type(Projectiles, {prefixed_array, slot}).
 
-encode_bundle_contents(#bundle_contents{items = Items}) -> encode:encode_type(Items, {prefixed_array, slot});
+encode_bundle_contents(#component_records:bundle_contents{items = Items}) -> encode:encode_type(Items, {prefixed_array, slot});
 encode_bundle_contents(#{items := Items}) -> encode:encode_type(Items, {prefixed_array, slot});
 encode_bundle_contents(Items) when is_list(Items) -> encode:encode_type(Items, {prefixed_array, slot}).
 
-encode_use_remainder(#use_remainder{remainder = Remainder}) -> encode:encode_type(Remainder, slot);
+encode_use_remainder(#component_records:use_remainder{remainder = Remainder}) -> encode:encode_type(Remainder, slot);
 encode_use_remainder(#{remainder := Remainder}) -> encode:encode_type(Remainder, slot);
 encode_use_remainder(Remainder) -> encode:encode_type(Remainder, slot).
 
-encode_container(#container{items = Items}) -> encode:encode_type(Items, {prefixed_array, slot});
+encode_container(#component_records:container{items = Items}) -> encode:encode_type(Items, {prefixed_array, slot});
 encode_container(#{items := Items}) -> encode:encode_type(Items, {prefixed_array, slot});
 encode_container(Items) when is_list(Items) -> encode:encode_type(Items, {prefixed_array, slot}).
 
-encode_sulfur_cube_content(#sulfur_cube_content{content = Content}) -> encode:encode_type(Content, slot);
+encode_sulfur_cube_content(#component_records:sulfur_cube_content{content = Content}) -> encode:encode_type(Content, slot);
 encode_sulfur_cube_content(#{content := Content}) -> encode:encode_type(Content, slot);
 encode_sulfur_cube_content(Content) -> encode:encode_type(Content, slot).
 
-encode_enchantments(#enchantments{enchantments = Enchants}) -> encode:encode_type(Enchants, {prefixed_array, [varint, varint]});
+encode_enchantments(#component_records:enchantments{enchantments = Enchants}) -> encode:encode_type(Enchants, {prefixed_array, [varint, varint]});
 encode_enchantments(#{enchantments := Enchants}) -> encode:encode_type(Enchants, {prefixed_array, [varint, varint]});
 encode_enchantments(Enchants) when is_list(Enchants) -> encode:encode_type(Enchants, {prefixed_array, [varint, varint]}).
 
-encode_stored_enchantments(#stored_enchantments{enchantments = Enchants}) -> encode:encode_type(Enchants, {prefixed_array, [varint, varint]});
+encode_stored_enchantments(#component_records:stored_enchantments{enchantments = Enchants}) -> encode:encode_type(Enchants, {prefixed_array, [varint, varint]});
 encode_stored_enchantments(#{enchantments := Enchants}) -> encode:encode_type(Enchants, {prefixed_array, [varint, varint]});
 encode_stored_enchantments(Enchants) when is_list(Enchants) -> encode:encode_type(Enchants, {prefixed_array, [varint, varint]}).
 
-encode_attribute_modifiers(#attribute_modifiers{modifiers = Modifiers}) ->
+encode_attribute_modifiers(#component_records:attribute_modifiers{modifiers = Modifiers}) ->
     encode:encode_type(Modifiers, {prefixed_array, [varint, identifier, double, {enum, varint, attribute_operations()}, {enum, varint, attribute_slots()}]});
 encode_attribute_modifiers(#{modifiers := Modifiers}) ->
     encode:encode_type(Modifiers, {prefixed_array, [varint, identifier, double, {enum, varint, attribute_operations()}, {enum, varint, attribute_slots()}]});
 encode_attribute_modifiers(Modifiers) when is_list(Modifiers) ->
     encode:encode_type(Modifiers, {prefixed_array, [varint, identifier, double, {enum, varint, attribute_operations()}, {enum, varint, attribute_slots()}]}).
 
-encode_custom_model_data(#custom_model_data{floats = Floats, flags = Flags, strings = Strings, colors = Colors}) ->
+encode_custom_model_data(#component_records:custom_model_data{floats = Floats, flags = Flags, strings = Strings, colors = Colors}) ->
     encode_custom_model_data(Floats, Flags, Strings, Colors);
 encode_custom_model_data(#{floats := Floats, flags := Flags, strings := Strings, colors := Colors}) ->
     encode_custom_model_data(Floats, Flags, Strings, Colors);
@@ -912,7 +911,7 @@ encode_custom_model_data(Floats, Flags, Strings, Colors) ->
     ColorsBin = encode:encode_type(Colors, {prefixed_array, int}),
     <<FloatsBin/binary, FlagsBin/binary, StringsBin/binary, ColorsBin/binary>>.
 
-encode_tooltip_display(#tooltip_display{hide_tooltip = HideTooltip, hidden_components = HiddenComponents}) ->
+encode_tooltip_display(#component_records:tooltip_display{hide_tooltip = HideTooltip, hidden_components = HiddenComponents}) ->
     encode_tooltip_display(HideTooltip, HiddenComponents);
 encode_tooltip_display(#{hide_tooltip := HideTooltip, hidden_components := HiddenComponents}) ->
     encode_tooltip_display(HideTooltip, HiddenComponents);
@@ -924,7 +923,7 @@ encode_tooltip_display(HideTooltip, HiddenComponents) ->
     HiddenBin = encode:encode_type(HiddenComponents, {prefixed_array, varint}),
     <<HideBin/binary, HiddenBin/binary>>.
 
-encode_food(#food{nutrition = Nutrition, saturation_modifier = Sat, can_always_eat = CanAlwaysEat}) ->
+encode_food(#component_records:food{nutrition = Nutrition, saturation_modifier = Sat, can_always_eat = CanAlwaysEat}) ->
     encode_food(Nutrition, Sat, CanAlwaysEat);
 encode_food(#{nutrition := Nutrition, saturation_modifier := Sat, can_always_eat := CanAlwaysEat}) ->
     encode_food(Nutrition, Sat, CanAlwaysEat);
@@ -937,7 +936,7 @@ encode_food(Nutrition, Sat, CanAlwaysEat) ->
     EatBin = encode:encode_type(CanAlwaysEat, bool),
     <<NutBin/binary, SatBin/binary, EatBin/binary>>.
 
-encode_consumable(#consumable{consume_seconds = Secs, animation = Anim, sound = Sound, has_consume_particles = Particles, effects = Effects}) ->
+encode_consumable(#component_records:consumable{consume_seconds = Secs, animation = Anim, sound = Sound, has_consume_particles = Particles, effects = Effects}) ->
     encode_consumable(Secs, Anim, Sound, Particles, Effects);
 encode_consumable(#{consume_seconds := Secs, animation := Anim, sound := Sound, has_consume_particles := Particles, effects := Effects}) ->
     encode_consumable(Secs, Anim, Sound, Particles, Effects);
@@ -954,7 +953,7 @@ encode_consumable(Secs, Anim, Sound, Particles, Effects) ->
     EffBin = encode:encode_type(Effects, {prefixed_array, consume_effect}),
     <<SecsBin/binary, AnimBin/binary, SoundBin/binary, PartBin/binary, EffBin/binary>>.
 
-encode_use_cooldown(#use_cooldown{seconds = Secs, cooldown_group = Group}) ->
+encode_use_cooldown(#component_records:use_cooldown{seconds = Secs, cooldown_group = Group}) ->
     encode_use_cooldown(Secs, Group);
 encode_use_cooldown(#{seconds := Secs, cooldown_group := Group}) ->
     encode_use_cooldown(Secs, Group);
@@ -966,7 +965,7 @@ encode_use_cooldown(Secs, Group) ->
     GroupBin = encode:encode_type(Group, {prefixed_optional, identifier}),
     <<SecsBin/binary, GroupBin/binary>>.
 
-encode_use_effects(#use_effects{can_sprint = CanSprint, interact_vibrations = Vibrations, speed_multiplier = Speed}) ->
+encode_use_effects(#component_records:use_effects{can_sprint = CanSprint, interact_vibrations = Vibrations, speed_multiplier = Speed}) ->
     encode_use_effects(CanSprint, Vibrations, Speed);
 encode_use_effects(#{can_sprint := CanSprint, interact_vibrations := Vibrations, speed_multiplier := Speed}) ->
     encode_use_effects(CanSprint, Vibrations, Speed);
@@ -979,15 +978,15 @@ encode_use_effects(CanSprint, Vibrations, Speed) ->
     SpeedBin = encode:encode_type(Speed, float),
     <<SprintBin/binary, VibBin/binary, SpeedBin/binary>>.
 
-encode_damage_type(#damage_type{damage_type = DT}) -> encode:encode_type(DT, varint);
+encode_damage_type(#component_records:damage_type{damage_type = DT}) -> encode:encode_type(DT, varint);
 encode_damage_type(#{damage_type := DT}) -> encode:encode_type(DT, varint);
 encode_damage_type(DT) when is_integer(DT) -> encode:encode_type(DT, varint).
 
-encode_damage_resistant(#damage_resistant{types = Types}) -> encode:encode_type(Types, id_set);
+encode_damage_resistant(#component_records:damage_resistant{types = Types}) -> encode:encode_type(Types, id_set);
 encode_damage_resistant(#{types := Types}) -> encode:encode_type(Types, id_set);
 encode_damage_resistant(Types) -> encode:encode_type(Types, id_set).
 
-encode_attack_range(#attack_range{min_reach = MinReach, max_reach = MaxReach, min_creative_reach = MinCR, max_creative_reach = MaxCR, hitbox_margin = HM, mob_factor = MF}) ->
+encode_attack_range(#component_records:attack_range{min_reach = MinReach, max_reach = MaxReach, min_creative_reach = MinCR, max_creative_reach = MaxCR, hitbox_margin = HM, mob_factor = MF}) ->
     encode_attack_range(MinReach, MaxReach, MinCR, MaxCR, HM, MF);
 encode_attack_range(#{min_reach := MinReach, max_reach := MaxReach, min_creative_reach := MinCR, max_creative_reach := MaxCR, hitbox_margin := HM, mob_factor := MF}) ->
     encode_attack_range(MinReach, MaxReach, MinCR, MaxCR, HM, MF).
@@ -997,12 +996,12 @@ encode_attack_range(MinReach, MaxReach, MinCR, MaxCR, HM, MF) ->
       (encode:encode_type(MinCR, float))/binary, (encode:encode_type(MaxCR, float))/binary,
       (encode:encode_type(HM, float))/binary, (encode:encode_type(MF, float))/binary>>.
 
-encode_weapon(#weapon{damage_per_attack = DPA, disable_blocking_for = DBF}) ->
+encode_weapon(#component_records:weapon{damage_per_attack = DPA, disable_blocking_for = DBF}) ->
     <<(encode:encode_type(DPA, varint))/binary, (encode:encode_type(DBF, float))/binary>>;
 encode_weapon(#{damage_per_attack := DPA, disable_blocking_for := DBF}) ->
     <<(encode:encode_type(DPA, varint))/binary, (encode:encode_type(DBF, float))/binary>>.
 
-encode_piercing_weapon(#piercing_weapon{deals_knockback = DK, dismounts = D, sound = S, hit_sound = HS}) ->
+encode_piercing_weapon(#component_records:piercing_weapon{deals_knockback = DK, dismounts = D, sound = S, hit_sound = HS}) ->
     <<(encode:encode_type(DK, bool))/binary, (encode:encode_type(D, bool))/binary,
       (encode:encode_type(S, {prefixed_optional, sound_event}))/binary,
       (encode:encode_type(HS, {prefixed_optional, sound_event}))/binary>>;
@@ -1011,7 +1010,7 @@ encode_piercing_weapon(#{deals_knockback := DK, dismounts := D, sound := S, hit_
       (encode:encode_type(S, {prefixed_optional, sound_event}))/binary,
       (encode:encode_type(HS, {prefixed_optional, sound_event}))/binary>>.
 
-encode_kinetic_weapon(#kinetic_weapon{contact_cooldown_ticks = CCT, delay_ticks = DT, dismount_conditions = DC,
+encode_kinetic_weapon(#component_records:kinetic_weapon{contact_cooldown_ticks = CCT, delay_ticks = DT, dismount_conditions = DC,
                                       knockback_conditions = KC, damage_conditions = DamC,
                                       forward_movement = FM, damage_multiplier = DM, sound = S, hit_sound = HS}) ->
     encode_kinetic_weapon(CCT, DT, DC, KC, DamC, FM, DM, S, HS);
@@ -1029,12 +1028,12 @@ encode_kinetic_weapon(CCT, DT, DC, KC, DamC, FM, DM, S, HS) ->
       (encode:encode_type(S, {prefixed_optional, sound_event}))/binary,
       (encode:encode_type(HS, {prefixed_optional, sound_event}))/binary>>.
 
-encode_swing_animation(#swing_animation{animation_type = Type, duration = Duration}) ->
+encode_swing_animation(#component_records:swing_animation{animation_type = Type, duration = Duration}) ->
     <<(encode:encode_type(Type, {enum, varint, swing_animation_types()}))/binary, (encode:encode_type(Duration, varint))/binary>>;
 encode_swing_animation(#{animation_type := Type, duration := Duration}) ->
     <<(encode:encode_type(Type, {enum, varint, swing_animation_types()}))/binary, (encode:encode_type(Duration, varint))/binary>>.
 
-encode_tool(#tool{rules = Rules, default_mining_speed = DMS, damage_per_block = DPB, can_destroy_blocks_in_creative = CDBC}) ->
+encode_tool(#component_records:tool{rules = Rules, default_mining_speed = DMS, damage_per_block = DPB, can_destroy_blocks_in_creative = CDBC}) ->
     encode_tool(Rules, DMS, DPB, CDBC);
 encode_tool(#{rules := Rules, default_mining_speed := DMS, damage_per_block := DPB, can_destroy_blocks_in_creative := CDBC}) ->
     encode_tool(Rules, DMS, DPB, CDBC);
@@ -1049,7 +1048,7 @@ encode_tool(Rules, DMS, DPB, CDBC) ->
     CDBCBin = encode:encode_type(CDBC, bool),
     <<RulesBin/binary, DMSBin/binary, DPBBin/binary, CDBCBin/binary>>.
 
-encode_equippable(#equippable{slot = Slot, equip_sound = ES, model = Model, camera_overlay = CO,
+encode_equippable(#component_records:equippable{slot = Slot, equip_sound = ES, model = Model, camera_overlay = CO,
                               allowed_entities = AE, dispensable = D, swappable = SW, damage_on_hurt = DOH,
                               can_be_sheared = CBS, shearing_sound = SS}) ->
     encode_equippable(Slot, ES, Model, CO, AE, D, SW, DOH, CBS, SS);
@@ -1076,15 +1075,15 @@ encode_equippable(Slot, ES, Model, CO, AE, D, SW, DOH, CBS, SS) ->
       (encode:encode_type(CBS, bool))/binary,
       (encode:encode_type(SS, {id_or_x, sound_event}))/binary>>.
 
-encode_repairable(#repairable{items = Items}) -> encode:encode_type(Items, id_set);
+encode_repairable(#component_records:repairable{items = Items}) -> encode:encode_type(Items, id_set);
 encode_repairable(#{items := Items}) -> encode:encode_type(Items, id_set);
 encode_repairable(Items) -> encode:encode_type(Items, id_set).
 
-encode_death_protection(#death_protection{effects = Effects}) -> encode:encode_type(Effects, {prefixed_array, consume_effect});
+encode_death_protection(#component_records:death_protection{effects = Effects}) -> encode:encode_type(Effects, {prefixed_array, consume_effect});
 encode_death_protection(#{effects := Effects}) -> encode:encode_type(Effects, {prefixed_array, consume_effect});
 encode_death_protection(Effects) when is_list(Effects) -> encode:encode_type(Effects, {prefixed_array, consume_effect}).
 
-encode_blocks_attacks(#blocks_attacks{block_delay_seconds = BDS, disable_cooldown_scale = DCS,
+encode_blocks_attacks(#component_records:blocks_attacks{block_delay_seconds = BDS, disable_cooldown_scale = DCS,
                                       damage_reductions = DR, bypassed_by = BB,
                                       block_sound = BS, disable_sound = DS}) ->
     {Reductions, IDT, IDB, IDF} = expand_damage_reductions(DR),
@@ -1115,7 +1114,7 @@ encode_blocks_attacks_data(BDS, DCS, Reductions, IDT, IDB, IDF, BB, BS, DS) ->
       (encode:encode_type(BS, {prefixed_optional, {id_or_x, sound_event}}))/binary,
       (encode:encode_type(DS, {prefixed_optional, {id_or_x, sound_event}}))/binary>>.
 
-encode_potion_contents(#potion_contents{potion_id = PotionId, custom_color = CC, custom_effects = CE, custom_name = CN}) ->
+encode_potion_contents(#component_records:potion_contents{potion_id = PotionId, custom_color = CC, custom_effects = CE, custom_name = CN}) ->
     encode_potion_contents(PotionId, CC, CE, CN);
 encode_potion_contents(#{potion_id := PotionId, custom_color := CC, custom_effects := CE, custom_name := CN}) ->
     encode_potion_contents(PotionId, CC, CE, CN);
@@ -1129,21 +1128,21 @@ encode_potion_contents(PotionId, CC, CE, CN) ->
       (encode:encode_type(CE, {prefixed_array, potion_effect}))/binary,
       (encode:encode_type(CN, {prefixed_optional, string}))/binary>>.
 
-encode_suspicious_stew_effects(#suspicious_stew_effects{effects = Effects}) ->
+encode_suspicious_stew_effects(#component_records:suspicious_stew_effects{effects = Effects}) ->
     encode:encode_type(Effects, {prefixed_array, [varint, varint]});
 encode_suspicious_stew_effects(#{effects := Effects}) ->
     encode:encode_type(Effects, {prefixed_array, [varint, varint]});
 encode_suspicious_stew_effects(Effects) when is_list(Effects) ->
     encode:encode_type(Effects, {prefixed_array, [varint, varint]}).
 
-encode_writable_book_content(#writable_book_content{pages = Pages}) ->
+encode_writable_book_content(#component_records:writable_book_content{pages = Pages}) ->
     encode:encode_type(Pages, {prefixed_array, [string, {prefixed_optional, string}]});
 encode_writable_book_content(#{pages := Pages}) ->
     encode:encode_type(Pages, {prefixed_array, [string, {prefixed_optional, string}]});
 encode_writable_book_content(Pages) when is_list(Pages) ->
     encode:encode_type(Pages, {prefixed_array, [string, {prefixed_optional, string}]}).
 
-encode_written_book_content(#written_book_content{raw_title = RT, filtered_title = FT, author = Author,
+encode_written_book_content(#component_records:written_book_content{raw_title = RT, filtered_title = FT, author = Author,
                                                    generation = Gen, pages = Pages, resolved = Resolved}) ->
     encode_written_book_content(RT, FT, Author, Gen, Pages, Resolved);
 encode_written_book_content(#{raw_title := RT, filtered_title := FT, author := Author,
@@ -1158,38 +1157,38 @@ encode_written_book_content(RT, FT, Author, Gen, Pages, Resolved) ->
       (encode:encode_type(Pages, {prefixed_array, [text_component, {prefixed_optional, text_component}]}))/binary,
       (encode:encode_type(Resolved, bool))/binary>>.
 
-encode_entity_data(#entity_data{entity_type = ET, data = Data}) ->
+encode_entity_data(#component_records:entity_data{entity_type = ET, data = Data}) ->
     <<(encode:encode_type(ET, varint))/binary, (encode:encode_type(Data, nbt))/binary>>;
 encode_entity_data(#{entity_type := ET, data := Data}) ->
     <<(encode:encode_type(ET, varint))/binary, (encode:encode_type(Data, nbt))/binary>>.
 
-encode_block_entity_data(#block_entity_data{block_entity_type = BET, data = Data}) ->
+encode_block_entity_data(#component_records:block_entity_data{block_entity_type = BET, data = Data}) ->
     <<(encode:encode_type(BET, varint))/binary, (encode:encode_type(Data, nbt))/binary>>;
 encode_block_entity_data(#{block_entity_type := BET, data := Data}) ->
     <<(encode:encode_type(BET, varint))/binary, (encode:encode_type(Data, nbt))/binary>>.
 
-encode_provides_trim_material(#provides_trim_material{key = Key}) -> encode:encode_type(Key, id_set);
+encode_provides_trim_material(#component_records:provides_trim_material{key = Key}) -> encode:encode_type(Key, id_set);
 encode_provides_trim_material(#{key := Key}) -> encode:encode_type(Key, id_set);
 encode_provides_trim_material(Key) -> encode:encode_type(Key, id_set).
 
-encode_fireworks(#fireworks{flight_duration = FD, explosions = Expl}) ->
+encode_fireworks(#component_records:fireworks{flight_duration = FD, explosions = Expl}) ->
     <<(encode:encode_type(FD, varint))/binary, (encode:encode_type(Expl, {prefixed_array, firework_explosion}))/binary>>;
 encode_fireworks(#{flight_duration := FD, explosions := Expl}) ->
     <<(encode:encode_type(FD, varint))/binary, (encode:encode_type(Expl, {prefixed_array, firework_explosion}))/binary>>.
 
-encode_profile_component(#profile_component{profile = Profile}) ->
+encode_profile_component(#component_records:profile_component{profile = Profile}) ->
     encode:encode_type(Profile, {resolvable_profile, false, false, false, false});
 encode_profile_component(#{profile := Profile}) ->
     encode:encode_type(Profile, {resolvable_profile, false, false, false, false});
 encode_profile_component(Profile) ->
     encode:encode_type(Profile, {resolvable_profile, false, false, false, false}).
 
-encode_lodestone_tracker(#lodestone_tracker{has_global_position = true, dimension = Dim, position = Pos, tracked = Tracked}) ->
+encode_lodestone_tracker(#component_records:lodestone_tracker{has_global_position = true, dimension = Dim, position = Pos, tracked = Tracked}) ->
     <<(encode:encode_type(true, bool))/binary,
       (encode:encode_type(Dim, identifier))/binary,
       (encode:encode_type(Pos, position))/binary,
       (encode:encode_type(Tracked, bool))/binary>>;
-encode_lodestone_tracker(#lodestone_tracker{has_global_position = false, tracked = Tracked}) ->
+encode_lodestone_tracker(#component_records:lodestone_tracker{has_global_position = false, tracked = Tracked}) ->
     <<(encode:encode_type(false, bool))/binary, (encode:encode_type(Tracked, bool))/binary>>;
 encode_lodestone_tracker(#{has_global_position := true, dimension := Dim, position := Pos, tracked := Tracked}) ->
     <<(encode:encode_type(true, bool))/binary,
@@ -1199,35 +1198,35 @@ encode_lodestone_tracker(#{has_global_position := true, dimension := Dim, positi
 encode_lodestone_tracker(#{has_global_position := false, tracked := Tracked}) ->
     <<(encode:encode_type(false, bool))/binary, (encode:encode_type(Tracked, bool))/binary>>.
 
-encode_pot_decorations(#pot_decorations{decorations = Decorations}) ->
+encode_pot_decorations(#component_records:pot_decorations{decorations = Decorations}) ->
     encode:encode_type(Decorations, {prefixed_array, varint});
 encode_pot_decorations(#{decorations := Decorations}) ->
     encode:encode_type(Decorations, {prefixed_array, varint});
 encode_pot_decorations(Decorations) when is_list(Decorations) ->
     encode:encode_type(Decorations, {prefixed_array, varint}).
 
-encode_block_state(#block_state{properties = Properties}) ->
+encode_block_state(#component_records:block_state{properties = Properties}) ->
     encode:encode_type(Properties, {prefixed_array, [string, string]});
 encode_block_state(#{properties := Properties}) ->
     encode:encode_type(Properties, {prefixed_array, [string, string]});
 encode_block_state(Properties) when is_list(Properties) ->
     encode:encode_type(Properties, {prefixed_array, [string, string]}).
 
-encode_bees(#bees{bees = BeesData}) ->
+encode_bees(#component_records:bees{bees = BeesData}) ->
     encode:encode_type(BeesData, {prefixed_array, [varint, nbt, varint, varint]});
 encode_bees(#{bees := BeesData}) ->
     encode:encode_type(BeesData, {prefixed_array, [varint, nbt, varint, varint]});
 encode_bees(BeesData) when is_list(BeesData) ->
     encode:encode_type(BeesData, {prefixed_array, [varint, nbt, varint, varint]}).
 
-encode_break_sound(#break_sound{sound_event = SE}) ->
+encode_break_sound(#component_records:break_sound{sound_event = SE}) ->
     encode:encode_type(SE, {id_or_x, sound_event});
 encode_break_sound(#{sound_event := SE}) ->
     encode:encode_type(SE, {id_or_x, sound_event});
 encode_break_sound(SE) ->
     encode:encode_type(SE, {id_or_x, sound_event}).
 
-encode_variant_component(#variant_component{variant = Variant}) ->
+encode_variant_component(#component_records:variant_component{variant = Variant}) ->
     encode:encode_type(Variant, varint);
 encode_variant_component(#{variant := Variant}) ->
     encode:encode_type(Variant, varint);
@@ -1236,7 +1235,7 @@ encode_variant_component(Variant) when is_integer(Variant) ->
 
 
 
-encode_custom_data(#custom_data{data = Data}) ->
+encode_custom_data(#component_records:custom_data{data = Data}) ->
     encode_custom_data(Data);
 encode_custom_data(#{data := Data}) ->
     encode_custom_data(Data);
@@ -1246,7 +1245,7 @@ encode_custom_data(Map) when is_map(Map) ->
 encode_custom_data(Data) ->
     encode:encode_type(Data, nbt).
 
-encode_max_stack_size(#max_stack_size{max_stack_size = MaxStackSize}) ->
+encode_max_stack_size(#component_records:max_stack_size{max_stack_size = MaxStackSize}) ->
     encode_max_stack_size(MaxStackSize);
 encode_max_stack_size(#{max_stack_size := MaxStackSize}) ->
     encode_max_stack_size(MaxStackSize);
@@ -1256,7 +1255,7 @@ encode_max_stack_size(Map) when is_map(Map) ->
 encode_max_stack_size(MaxStackSize) when is_integer(MaxStackSize) ->
     encode:encode_type(MaxStackSize, varint).
 
-encode_max_damage(#max_damage{max_damage = MaxDamage}) ->
+encode_max_damage(#component_records:max_damage{max_damage = MaxDamage}) ->
     encode_max_damage(MaxDamage);
 encode_max_damage(#{max_damage := MaxDamage}) ->
     encode_max_damage(MaxDamage);
@@ -1266,7 +1265,7 @@ encode_max_damage(Map) when is_map(Map) ->
 encode_max_damage(MaxDamage) when is_integer(MaxDamage) ->
     encode:encode_type(MaxDamage, varint).
 
-encode_damage(#damage{damage = Damage}) ->
+encode_damage(#component_records:damage{damage = Damage}) ->
     encode_damage(Damage);
 encode_damage(#{damage := Damage}) ->
     encode_damage(Damage);
@@ -1276,7 +1275,7 @@ encode_damage(Map) when is_map(Map) ->
 encode_damage(Damage) when is_integer(Damage) ->
     encode:encode_type(Damage, varint).
 
-encode_unbreakable(#unbreakable{}) ->
+encode_unbreakable(#component_records:unbreakable{}) ->
     <<>>;
 encode_unbreakable(Map) when is_map(Map) ->
     <<>>;

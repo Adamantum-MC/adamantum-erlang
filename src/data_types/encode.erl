@@ -1,5 +1,4 @@
 -module(encode).
--include("src/data_types/records.hrl").
 
 -export([
 	 encode_type/2,
@@ -190,45 +189,45 @@ encode_type(Data, Type) ->
             component_encode:encode_component(Type, Data)
     end.
 
-encode_bool(#bool{bool = B}) -> encode_bool(B);
+encode_bool(#packet_records:bool{bool = B}) -> encode_bool(B);
 encode_bool(true) -> <<1:8>>;
 encode_bool(false) -> <<0:8>>;
 encode_bool(1) -> <<1:8>>;
 encode_bool(0) -> <<0:8>>.
 
-encode_byte(#byte{byte = Byte}) -> encode_byte(Byte);
+encode_byte(#packet_records:byte{byte = Byte}) -> encode_byte(Byte);
 encode_byte(Byte) when is_integer(Byte) ->
     <<Byte:8/signed-integer>>.
 
-encode_ubyte(#ubyte{ubyte = UByte}) -> encode_ubyte(UByte);
+encode_ubyte(#packet_records:ubyte{ubyte = UByte}) -> encode_ubyte(UByte);
 encode_ubyte(UByte) when is_integer(UByte) ->
     <<UByte:8/unsigned-integer>>.
 
-encode_short(#short{short = Short}) -> encode_short(Short);
+encode_short(#packet_records:short{short = Short}) -> encode_short(Short);
 encode_short(Short) when is_integer(Short) ->
     <<Short:16/signed-integer>>.
 
-encode_ushort(#ushort{ushort = UShort}) -> encode_ushort(UShort);
+encode_ushort(#packet_records:ushort{ushort = UShort}) -> encode_ushort(UShort);
 encode_ushort(UShort) when is_integer(UShort) ->
     <<UShort:16/unsigned-integer>>.
 
-encode_int(#int{int = Int}) -> encode_int(Int);
+encode_int(#packet_records:int{int = Int}) -> encode_int(Int);
 encode_int(Int) when is_integer(Int) ->
     <<Int:32/signed-integer>>.
 
-encode_long(#long{long = Long}) -> encode_long(Long);
+encode_long(#packet_records:long{long = Long}) -> encode_long(Long);
 encode_long(Long) when is_integer(Long) ->
     <<Long:64/signed-integer>>.
 
-encode_float(#float{float = Float}) -> encode_float(Float);
+encode_float(#packet_records:float{float = Float}) -> encode_float(Float);
 encode_float(Float) when is_number(Float) ->
     <<Float:32/float>>.
 
-encode_double(#double{double = Double}) -> encode_double(Double);
+encode_double(#packet_records:double{double = Double}) -> encode_double(Double);
 encode_double(Double) when is_number(Double) ->
     <<Double:64/float>>.
 
-encode_string(#string{string = String}) -> encode_string(String);
+encode_string(#packet_records:string{string = String}) -> encode_string(String);
 encode_string(String) when is_list(String) ->
     Bin = list_to_binary(String),
     LenBin = encode_varint(byte_size(Bin)),
@@ -237,7 +236,7 @@ encode_string(String) when is_binary(String) ->
     LenBin = encode_varint(byte_size(String)),
     <<LenBin/binary, String/binary>>.
 
-encode_varint(#varint{varint = I}) -> encode_varint(I);
+encode_varint(#packet_records:varint{varint = I}) -> encode_varint(I);
 encode_varint(I) when is_integer(I), I < 0 ->
     encode_varint(I band 16#FFFFFFFF);
 encode_varint(I) when is_integer(I), I >= 0, I =< 127 ->
@@ -245,7 +244,7 @@ encode_varint(I) when is_integer(I), I >= 0, I =< 127 ->
 encode_varint(I) when is_integer(I), I > 127 ->
     <<1:1, (I band 127):7, (encode_varint(I bsr 7))/binary>>.
 
-encode_varlong(#varlong{varlong = I}) -> encode_varlong(I);
+encode_varlong(#packet_records:varlong{varlong = I}) -> encode_varlong(I);
 encode_varlong(I) when is_integer(I), I < 0 ->
     encode_varlong(I band 16#FFFFFFFFFFFFFFFF);
 encode_varlong(I) when is_integer(I), I >= 0, I =< 127 ->
@@ -253,22 +252,22 @@ encode_varlong(I) when is_integer(I), I >= 0, I =< 127 ->
 encode_varlong(I) when is_integer(I), I > 127 ->
     <<1:1, (I band 127):7, (encode_varlong(I bsr 7))/binary>>.
 
-encode_identifier(#identifier{identifier = String}) -> encode_identifier(String);
+encode_identifier(#packet_records:identifier{identifier = String}) -> encode_identifier(String);
 encode_identifier(String) ->
     encode_string(String).
 
-encode_position(#position{x = X, y = Y, z = Z}) -> encode_position({X, Z, Y});
+encode_position(#packet_records:position{x = X, y = Y, z = Z}) -> encode_position({X, Z, Y});
 encode_position({X, Z, Y}) when is_integer(X), is_integer(Z), is_integer(Y) ->
     <<X:26/signed-integer, Z:26/signed-integer, Y:12/signed-integer>>.
 
-encode_angle(#angle{angle = Angle}) -> encode_angle(Angle);
+encode_angle(#packet_records:angle{angle = Angle}) -> encode_angle(Angle);
 encode_angle(Angle) when is_integer(Angle) ->
     encode_angle(float(Angle));
 encode_angle(Angle) when is_float(Angle) ->
     ByteVal = trunc(Angle * 256.0 / 360.0),
     encode_byte(ByteVal).
 
-encode_uuid(#uuid{uuid = UUID}) -> encode_uuid(UUID);
+encode_uuid(#packet_records:uuid{uuid = UUID}) -> encode_uuid(UUID);
 encode_uuid(<<UUID:128/bitstring>>) ->
     <<UUID:128/bitstring>>;
 encode_uuid(UUID) when is_integer(UUID) ->
@@ -276,7 +275,7 @@ encode_uuid(UUID) when is_integer(UUID) ->
 encode_uuid(UUID) when is_list(UUID) ->
     list_to_binary(UUID).
 
-encode_bitset(#bitset{bitset = BitSet}) -> encode_bitset(BitSet);
+encode_bitset(#packet_records:bitset{bitset = BitSet}) -> encode_bitset(BitSet);
 encode_bitset({NumLongs, BitSet}) when is_integer(NumLongs), is_integer(BitSet) ->
     LenBin = encode_varint(NumLongs),
     LongsBin = encode_bitset_longs(BitSet, NumLongs),
@@ -288,7 +287,7 @@ encode_bitset(BitSet) when is_integer(BitSet) ->
     LongsBin = list_to_binary([<<W:64/big-unsigned-integer>> || W <- Longs]),
     <<LenBin/binary, LongsBin/binary>>.
 
-encode_fixed_bitset(#fixed_bitset{fixed_bitset = BitSet}) -> encode_fixed_bitset(BitSet);
+encode_fixed_bitset(#packet_records:fixed_bitset{fixed_bitset = BitSet}) -> encode_fixed_bitset(BitSet);
 encode_fixed_bitset({Bits, BitSet}) when is_integer(Bits), is_integer(BitSet) ->
     LenBin = encode_varint(Bits),
     <<LenBin/binary, BitSet:Bits/signed-integer>>;
@@ -297,13 +296,13 @@ encode_fixed_bitset(BitSet) when is_integer(BitSet) ->
     LenBin = encode_varint(Bits),
     <<LenBin/binary, BitSet:Bits/signed-integer>>.
 
-encode_byte_array(#byte_array{byte_array = Data}) -> encode_byte_array(Data);
+encode_byte_array(#packet_records:byte_array{byte_array = Data}) -> encode_byte_array(Data);
 encode_byte_array(Data) when is_binary(Data) ->
     Data;
 encode_byte_array(Data) when is_list(Data) ->
     list_to_binary(Data).
 
-encode_byte_array(#byte_array{byte_array = Data}, Arg) -> encode_byte_array(Data, Arg);
+encode_byte_array(#packet_records:byte_array{byte_array = Data}, Arg) -> encode_byte_array(Data, Arg);
 encode_byte_array(Data, Length) when is_integer(Length) ->
     Bin = if is_binary(Data) -> Data; true -> list_to_binary(Data) end,
     <<ByteArray:Length/binary, _/binary>> = Bin,
@@ -348,9 +347,9 @@ calc_fixed_bitset_bits_neg(Val, Bits) ->
        true -> calc_fixed_bitset_bits_neg(Val, Bits + 8)
     end.
 
-encode_optional(#optional{some = some, optional = Value}, Type, true) ->
+encode_optional(#packet_records:optional{some = some, optional = Value}, Type, true) ->
     encode_type(Value, Type);
-encode_optional(#optional{some = none}, _Type, _Bool) ->
+encode_optional(#packet_records:optional{some = none}, _Type, _Bool) ->
     <<>>;
 encode_optional({some, Value}, Type, true) ->
     encode_type(Value, Type);
@@ -359,9 +358,9 @@ encode_optional(Value, Type, true) ->
 encode_optional(_Value, _Type, false) ->
     <<>>.
 
-encode_prefixed_optional(#prefixed_optional{some = some, prefixed_optional = Value}, InnerType) ->
+encode_prefixed_optional(#packet_records:prefixed_optional{some = some, prefixed_optional = Value}, InnerType) ->
     encode_prefixed_optional({some, Value}, InnerType);
-encode_prefixed_optional(#prefixed_optional{some = none}, InnerType) ->
+encode_prefixed_optional(#packet_records:prefixed_optional{some = none}, InnerType) ->
     encode_prefixed_optional(none, InnerType);
 encode_prefixed_optional({some, Value}, InnerType) ->
     <<(encode_bool(true))/binary, (encode_type(Value, InnerType))/binary>>;
@@ -375,7 +374,7 @@ encode_prefixed_optional(Value, InnerType) ->
 encode_id_or_x(Data) ->
     encode_id_or_x(Data, varint).
 
-encode_id_or_x(#id_or_x{id_or_x = Value}, InnerType) ->
+encode_id_or_x(#packet_records:id_or_x{id_or_x = Value}, InnerType) ->
     encode_id_or_x(Value, InnerType);
 encode_id_or_x({id, Id}, _InnerType) when is_integer(Id), Id >= 0 ->
     encode_varint(Id + 1);
@@ -396,7 +395,7 @@ encode_id_or_x(Value, InnerType) ->
     ValBin = encode_type(Value, InnerType),
     <<IDBin/binary, ValBin/binary>>.
 
-encode_array(#array{array = List}, ElemType) ->
+encode_array(#packet_records:array{array = List}, ElemType) ->
     encode_array(List, ElemType);
 encode_array(List, ElemType) when is_list(List) ->
     encode_array_loop(List, ElemType, <<>>);
@@ -405,7 +404,7 @@ encode_array(List, {Count, ElemType}) when is_list(List), is_integer(Count) ->
 encode_array(List, {ElemType, Count}) when is_list(List), is_integer(Count) ->
     encode_array_loop(lists:sublist(List, Count), ElemType, <<>>).
 
-encode_array(#array{array = List}, Arg1, Arg2) ->
+encode_array(#packet_records:array{array = List}, Arg1, Arg2) ->
     encode_array(List, Arg1, Arg2);
 encode_array(List, Count, ElemType) when is_list(List), is_integer(Count) ->
     encode_array_loop(lists:sublist(List, Count), ElemType, <<>>);
@@ -418,9 +417,9 @@ encode_array_loop([Head | Tail], ElemType, Acc) ->
     ElemBin = encode_type(Head, ElemType),
     encode_array_loop(Tail, ElemType, <<Acc/binary, ElemBin/binary>>).
 
-encode_prefixed_array(#prefixed_array{prefixed_array = List}, ElemType) ->
+encode_prefixed_array(#packet_records:prefixed_array{prefixed_array = List}, ElemType) ->
     encode_prefixed_array(List, ElemType);
-encode_prefixed_array(#array{array = List}, ElemType) ->
+encode_prefixed_array(#packet_records:array{array = List}, ElemType) ->
     encode_prefixed_array(List, ElemType);
 
 encode_prefixed_array(Bin, _ElemType) when is_binary(Bin) ->
@@ -430,19 +429,19 @@ encode_prefixed_array(List, ElemType) when is_list(List) ->
     ArrayBin = encode_array_loop(List, ElemType, <<>>),
     <<LenBin/binary, ArrayBin/binary>>.
 
-encode_prefixed_array(#prefixed_array{prefixed_array = List}, PrefixType, ElemType) ->
+encode_prefixed_array(#packet_records:prefixed_array{prefixed_array = List}, PrefixType, ElemType) ->
     encode_prefixed_array(List, PrefixType, ElemType);
 encode_prefixed_array(List, PrefixType, ElemType) when is_list(List) ->
     LenBin = encode_type(length(List), PrefixType),
     ArrayBin = encode_array_loop(List, ElemType, <<>>),
     <<LenBin/binary, ArrayBin/binary>>.
 
-encode_prefixed_array_list(#prefixed_array{prefixed_array = List}, ElemList) ->
+encode_prefixed_array_list(#packet_records:prefixed_array{prefixed_array = List}, ElemList) ->
     encode_prefixed_array_list(List, ElemList);
 encode_prefixed_array_list(Data, ElemList) ->
     encode_prefixed_array_list(Data, varint, ElemList).
 
-encode_prefixed_array_list(#prefixed_array{prefixed_array = List}, PrefixType, ElemList) ->
+encode_prefixed_array_list(#packet_records:prefixed_array{prefixed_array = List}, PrefixType, ElemList) ->
     encode_prefixed_array_list(List, PrefixType, ElemList);
 encode_prefixed_array_list(List, PrefixType, ElemList) when is_list(List), is_list(ElemList) ->
     LenBin = encode_type(length(List), PrefixType),
@@ -454,19 +453,19 @@ encode_tuple_elements(Tuple, ElemList) when is_tuple(Tuple) ->
 encode_tuple_elements(List, ElemList) when is_list(List) ->
     list_to_binary(lists:zipwith(fun(Val, Type) -> encode_type(Val, Type) end, List, ElemList)).
 
-encode_enum(#enum{enum = Val}) ->
+encode_enum(#packet_records:enum{enum = Val}) ->
     encode_enum(Val);
 encode_enum(Data) ->
     encode_enum(Data, varint).
 
-encode_enum(#enum{enum = Val}, Arg1) ->
+encode_enum(#packet_records:enum{enum = Val}, Arg1) ->
     encode_enum(Val, Arg1);
 encode_enum(Data, InnerType) when is_atom(InnerType) ->
     encode_type(Data, InnerType);
 encode_enum(Data, EnumList) when is_list(EnumList); is_map(EnumList) ->
     encode_enum(Data, varint, EnumList).
 
-encode_enum(#enum{enum = Val}, Arg1, Arg2) ->
+encode_enum(#packet_records:enum{enum = Val}, Arg1, Arg2) ->
     encode_enum(Val, Arg1, Arg2);
 encode_enum(Data, InnerType, EnumList) when is_list(EnumList) ->
     case is_integer(Data) of
@@ -512,9 +511,9 @@ find_index(Elem, [_Head | Rest], Idx) ->
 %% NOTE: DataLen + Data is NOT the real Minecraft wire format for component data
 %% (which is type-dependent). It is a local workaround until the component-type
 %% registry and individual component codecs are implemented.
-encode_slot(#slot{item_count = 0}) ->
+encode_slot(#packet_records:slot{item_count = 0}) ->
     encode_varint(0);
-encode_slot(#slot{item_count = ItemCount, itemID = ItemID, components_to_add = ComponentsToAdd, components_to_remove = ComponentsToRemove}) ->
+encode_slot(#packet_records:slot{item_count = ItemCount, itemID = ItemID, components_to_add = ComponentsToAdd, components_to_remove = ComponentsToRemove}) ->
     encode_slot({ItemCount, ItemID, ComponentsToAdd, ComponentsToRemove});
 encode_slot(empty) ->
     encode_varint(0);
@@ -554,9 +553,9 @@ encode_slot_add_components([{TypeId, ComponentData} | Rest], Acc) ->
 %%     ComponentsToRemove :: NRemove × TypeId::VarInt
 %%
 %% The Hash is a CRC32C checksum of the component data (currently undocumented).
-encode_hashed_slot(#hashed_slot{item_count = 0}) ->
+encode_hashed_slot(#packet_records:hashed_slot{item_count = 0}) ->
     encode_bool(false);
-encode_hashed_slot(#hashed_slot{item_count = ItemCount, itemID = ItemID, components_to_add = ComponentsToAdd, components_to_remove = ComponentsToRemove}) ->
+encode_hashed_slot(#packet_records:hashed_slot{item_count = ItemCount, itemID = ItemID, components_to_add = ComponentsToAdd, components_to_remove = ComponentsToRemove}) ->
     encode_hashed_slot({ItemID, ItemCount, ComponentsToAdd, ComponentsToRemove});
 encode_hashed_slot(empty) ->
     encode_bool(false);
@@ -578,7 +577,7 @@ encode_hashed_slot_add_components([{TypeId, Hash} | Rest], Acc) ->
     encode_hashed_slot_add_components(Rest,
 				      <<Acc/binary, TypeIdBin/binary, HashBin/binary>>).
 
-encode_text_component(#text_component{component_map = Map}) ->
+encode_text_component(#packet_records:text_component{component_map = Map}) ->
     encode_text_component(Map);
 encode_text_component(Data) when is_binary(Data) ->
     encode_string(Data);
@@ -594,7 +593,7 @@ encode_text_component(Data) ->
     SNBTBin = text_component:to_snbt(Data),
     encode_string(SNBTBin).
 
-encode_json_text_component(#json_text_component{json_component_map = Map}) ->
+encode_json_text_component(#packet_records:json_text_component{json_component_map = Map}) ->
     encode_json_text_component(Map);
 encode_json_text_component(Data) when is_map(Data) ->
     JsonBin = iolist_to_binary(json:encode(Data)),
@@ -613,7 +612,7 @@ encode_json_text_component(Data) ->
     JsonBin = iolist_to_binary(json:encode(Data)),
     encode_string(JsonBin).
 
-encode_id_set(#id_set{id_set = Data}) ->
+encode_id_set(#packet_records:id_set{id_set = Data}) ->
     encode_id_set(Data);
 encode_id_set(Data) ->
     case Data of
@@ -645,9 +644,9 @@ encode_id_set(Data) ->
 is_tag_name(List) ->
     lists:any(fun(C) -> (C >= $a andalso C =< $z) orelse C == $: orelse C == $/ end, List).
 
-encode_sound_event(#sound_event{sound_name = SoundName, has_fixed_value = true, fixed_range = FixedRange}) ->
+encode_sound_event(#packet_records:sound_event{sound_name = SoundName, has_fixed_value = true, fixed_range = FixedRange}) ->
     encode_sound_event({SoundName, true, FixedRange});
-encode_sound_event(#sound_event{sound_name = SoundName, has_fixed_value = false, fixed_range = FixedRange}) ->
+encode_sound_event(#packet_records:sound_event{sound_name = SoundName, has_fixed_value = false, fixed_range = FixedRange}) ->
     encode_sound_event({SoundName, false, FixedRange});
 encode_sound_event({SoundName, true, FixedRange}) ->
     SoundBin = encode_string(SoundName),
@@ -663,7 +662,7 @@ encode_sound_event({SoundName, false}) ->
     BoolBin = encode_bool(false),
     <<SoundBin/binary, BoolBin/binary>>.
 
-encode_teleport_flags(#teleport_flags{flagsmap = FlagsMap}) ->
+encode_teleport_flags(#packet_records:teleport_flags{flagsmap = FlagsMap}) ->
     encode_teleport_flags(FlagsMap);
 encode_teleport_flags(Int) when is_integer(Int) ->
     encode_int(Int);
@@ -697,54 +696,54 @@ encode_teleport_flags(FlagsList) when is_list(FlagsList) ->
     end, 0, FlagsList),
     encode_int(Int).
 
-encode_slot_display(#empty{}) ->
+encode_slot_display(#packet_records:empty{}) ->
     encode_varint(0);
-encode_slot_display(#any_fuel{}) ->
+encode_slot_display(#packet_records:any_fuel{}) ->
     encode_varint(1);
-encode_slot_display(#with_any_potion{base = Base}) ->
+encode_slot_display(#packet_records:with_any_potion{base = Base}) ->
     TypeBin = encode_varint(2),
     BaseBin = encode_slot_display(Base),
     <<TypeBin/binary, BaseBin/binary>>;
-encode_slot_display(#only_with_component{base = Base, component_type_id = ComponentTypeID}) ->
+encode_slot_display(#packet_records:only_with_component{base = Base, component_type_id = ComponentTypeID}) ->
     TypeBin = encode_varint(3),
     BaseBin = encode_slot_display(Base),
     CompBin = encode_varint(ComponentTypeID),
     <<TypeBin/binary, BaseBin/binary, CompBin/binary>>;
-encode_slot_display(#item{item_type = ItemType}) ->
+encode_slot_display(#packet_records:item{item_type = ItemType}) ->
     TypeBin = encode_varint(4),
     ItemBin = encode_varint(ItemType),
     <<TypeBin/binary, ItemBin/binary>>;
-encode_slot_display(#item_stack{item_stack = ItemStack}) ->
+encode_slot_display(#packet_records:item_stack{item_stack = ItemStack}) ->
     TypeBin = encode_varint(5),
     StackBin = encode_slot(ItemStack),
     <<TypeBin/binary, StackBin/binary>>;
-encode_slot_display(#tag{tag = Tag}) ->
+encode_slot_display(#packet_records:tag{tag = Tag}) ->
     TypeBin = encode_varint(6),
     TagBin = encode_string(Tag),
     <<TypeBin/binary, TagBin/binary>>;
-encode_slot_display(#dyed{dye = Dye, target = Target}) ->
+encode_slot_display(#packet_records:dyed{dye = Dye, target = Target}) ->
     TypeBin = encode_varint(7),
     DyeBin = encode_slot_display(Dye),
     TargetBin = encode_slot_display(Target),
     <<TypeBin/binary, DyeBin/binary, TargetBin/binary>>;
-encode_slot_display(#smithing_trim{base = Base, material = Material, pattern = Pattern}) ->
+encode_slot_display(#packet_records:smithing_trim{base = Base, material = Material, pattern = Pattern}) ->
     TypeBin = encode_varint(8),
     BaseBin = encode_slot_display(Base),
     MatBin = encode_slot_display(Material),
     PatBin = encode_varint(Pattern),
     <<TypeBin/binary, BaseBin/binary, MatBin/binary, PatBin/binary>>;
-encode_slot_display(#with_remainder{ingredient = Ingredient, remainder = Remainder}) ->
+encode_slot_display(#packet_records:with_remainder{ingredient = Ingredient, remainder = Remainder}) ->
     TypeBin = encode_varint(9),
     IngBin = encode_slot_display(Ingredient),
     RemBin = encode_slot_display(Remainder),
     <<TypeBin/binary, IngBin/binary, RemBin/binary>>;
-encode_slot_display(#composite{options = Options}) ->
+encode_slot_display(#packet_records:composite{options = Options}) ->
     TypeBin = encode_varint(10),
     OptionsBin = encode_prefixed_array(Options, slot_display),
     <<TypeBin/binary, OptionsBin/binary>>.
 
 
-encode_recipe_display(#crafting_shapeless{ingredients_count = Count, ingredients = Ingredients, result = Result, crafting_station = CraftingStation}) ->
+encode_recipe_display(#packet_records:crafting_shapeless{ingredients_count = Count, ingredients = Ingredients, result = Result, crafting_station = CraftingStation}) ->
     TypeBin = encode_varint(0),
     ActualCount = case Count of
         undefined -> length(Ingredients);
@@ -755,7 +754,7 @@ encode_recipe_display(#crafting_shapeless{ingredients_count = Count, ingredients
     ResBin = encode_slot_display(Result),
     StationBin = encode_slot_display(CraftingStation),
     <<TypeBin/binary, CountBin/binary, IngsBin/binary, ResBin/binary, StationBin/binary>>;
-encode_recipe_display(#crafting_shaped{width = Width, height = Height, ingredients_count = Count, ingredients = Ingredients, result = Result, crafting_station = CraftingStation}) ->
+encode_recipe_display(#packet_records:crafting_shaped{width = Width, height = Height, ingredients_count = Count, ingredients = Ingredients, result = Result, crafting_station = CraftingStation}) ->
     TypeBin = encode_varint(1),
     WidthBin = encode_varint(Width),
     HeightBin = encode_varint(Height),
@@ -768,7 +767,7 @@ encode_recipe_display(#crafting_shaped{width = Width, height = Height, ingredien
     ResBin = encode_slot_display(Result),
     StationBin = encode_slot_display(CraftingStation),
     <<TypeBin/binary, WidthBin/binary, HeightBin/binary, CountBin/binary, IngsBin/binary, ResBin/binary, StationBin/binary>>;
-encode_recipe_display(#furnace{ingredient = Ingredient, fuel = Fuel, result = Result, crafting_station = CraftingStation, cooking_time = CookingTime, experience = Experience}) ->
+encode_recipe_display(#packet_records:furnace{ingredient = Ingredient, fuel = Fuel, result = Result, crafting_station = CraftingStation, cooking_time = CookingTime, experience = Experience}) ->
     TypeBin = encode_varint(2),
     IngBin = encode_slot_display(Ingredient),
     FuelBin = encode_slot_display(Fuel),
@@ -777,13 +776,13 @@ encode_recipe_display(#furnace{ingredient = Ingredient, fuel = Fuel, result = Re
     CookBin = encode_varint(CookingTime),
     ExpBin = encode_float(Experience),
     <<TypeBin/binary, IngBin/binary, FuelBin/binary, ResBin/binary, StationBin/binary, CookBin/binary, ExpBin/binary>>;
-encode_recipe_display(#stonecutter{ingredient = Ingredient, result = Result, crafting_station = CraftingStation}) ->
+encode_recipe_display(#packet_records:stonecutter{ingredient = Ingredient, result = Result, crafting_station = CraftingStation}) ->
     TypeBin = encode_varint(3),
     IngBin = encode_slot_display(Ingredient),
     ResBin = encode_slot_display(Result),
     StationBin = encode_slot_display(CraftingStation),
     <<TypeBin/binary, IngBin/binary, ResBin/binary, StationBin/binary>>;
-encode_recipe_display(#smithing{template = Template, base = Base, addition = Addition, result = Result, crafting_station = CraftingStation}) ->
+encode_recipe_display(#packet_records:smithing{template = Template, base = Base, addition = Addition, result = Result, crafting_station = CraftingStation}) ->
     TypeBin = encode_varint(4),
     TmplBin = encode_slot_display(Template),
     BaseBin = encode_slot_display(Base),
@@ -805,7 +804,7 @@ encode_either_x_or_y({y, Value}, _TypeX, TypeY) ->
 encode_either_x_or_y({false, Value}, _TypeX, TypeY) ->
     <<(encode_bool(false))/binary, (encode_type(Value, TypeY))/binary>>.
 
-encode_game_profile(#game_profile{uuid = UUID, username = Username, properties = Properties}) ->
+encode_game_profile(#packet_records:game_profile{uuid = UUID, username = Username, properties = Properties}) ->
     encode_game_profile({UUID, Username, Properties});
 encode_game_profile({UUID, Username, Properties}) ->
     UUIDBin = encode_uuid(UUID),
@@ -870,11 +869,11 @@ pack_resolvable_profile(0, {Username, UUID, Properties}) ->
 pack_resolvable_profile(1, GameProfile) ->
     encode_game_profile(GameProfile).
 
-encode_debug_subscription_event(#debug_subscription_event{debug_subscription_type = Type, data = Data}) when is_integer(Type) ->
+encode_debug_subscription_event(#packet_records:debug_subscription_event{debug_subscription_type = Type, data = Data}) when is_integer(Type) ->
     TypeBin = encode_enum(Type),
     DataBin = encode_debug_subscription_data(Data, Type),
     <<TypeBin/binary, DataBin/binary>>;
-encode_debug_subscription_event(#debug_subscription_event{data = Data}) ->
+encode_debug_subscription_event(#packet_records:debug_subscription_event{data = Data}) ->
     Type = debug_subscription_type_id(Data),
     TypeBin = encode_enum(Type),
     DataBin = encode_debug_subscription_data(Data, Type),
@@ -906,7 +905,7 @@ encode_debug_subscription_update(undefined) ->
     TypeBin = encode_enum(0),
     DataBin = encode_prefixed_optional(none, {debug_subscription_data, 0}),
     <<TypeBin/binary, DataBin/binary>>;
-encode_debug_subscription_update(Record) when is_tuple(Record) ->
+encode_debug_subscription_update(Record) when is_record(Record); is_tuple(Record) ->
     Type = debug_subscription_type_id(Record),
     TypeBin = encode_enum(Type),
     DataBin = encode_prefixed_optional({some, Record}, {debug_subscription_data, Type}),
@@ -914,7 +913,7 @@ encode_debug_subscription_update(Record) when is_tuple(Record) ->
 
 encode_debug_subscription_data(_Data, 0) ->
     <<>>;
-encode_debug_subscription_data(#bee{hive_position = HivePos, flower_position = FlowerPos, travel_ticks = Ticks, blacklisted_hives = Blacklist}, 1) ->
+encode_debug_subscription_data(#packet_records:bee{hive_position = HivePos, flower_position = FlowerPos, travel_ticks = Ticks, blacklisted_hives = Blacklist}, 1) ->
     HiveBin = encode_prefixed_optional(HivePos, position),
     FlowerBin = encode_prefixed_optional(FlowerPos, position),
     TicksBin = encode_varint(Ticks),
@@ -926,7 +925,7 @@ encode_debug_subscription_data({HivePos, FlowerPos, Ticks, Blacklist}, 1) ->
     TicksBin = encode_varint(Ticks),
     BlacklistBin = encode_prefixed_array(Blacklist, position),
     <<HiveBin/binary, FlowerBin/binary, TicksBin/binary, BlacklistBin/binary>>;
-encode_debug_subscription_data(#villager_brain{name = Name, profession = Prof, xp = XP, health = Health, max_health = MaxHealth, inventory = Inv, wants_golem = WantsGolem, anger_level = Anger, activities = Act, behaviors = Beh, memories = Mem, gossips = Gos, pois = POIs, potential_pois = PotPOIs}, 2) ->
+encode_debug_subscription_data(#packet_records:villager_brain{name = Name, profession = Prof, xp = XP, health = Health, max_health = MaxHealth, inventory = Inv, wants_golem = WantsGolem, anger_level = Anger, activities = Act, behaviors = Beh, memories = Mem, gossips = Gos, pois = POIs, potential_pois = PotPOIs}, 2) ->
     NameBin = encode_string(Name),
     ProfBin = encode_string(Prof),
     XpBin = encode_int(XP),
@@ -942,7 +941,7 @@ encode_debug_subscription_data(#villager_brain{name = Name, profession = Prof, x
     PoisBin = encode_prefixed_array(POIs, position),
     PotPoisBin = encode_prefixed_array(PotPOIs, position),
     <<NameBin/binary, ProfBin/binary, XpBin/binary, HealthBin/binary, MaxHealthBin/binary, InvBin/binary, WantsGolemBin/binary, AngerBin/binary, ActBin/binary, BehBin/binary, MemBin/binary, GosBin/binary, PoisBin/binary, PotPoisBin/binary>>;
-encode_debug_subscription_data(#breeze{attack_target = Atk, jump_target = Jump}, 3) ->
+encode_debug_subscription_data(#packet_records:breeze{attack_target = Atk, jump_target = Jump}, 3) ->
     AtkBin = encode_prefixed_optional(Atk, varint),
     JumpBin = encode_prefixed_optional(Jump, position),
     <<AtkBin/binary, JumpBin/binary>>;
@@ -950,7 +949,7 @@ encode_debug_subscription_data({Atk, Jump}, 3) ->
     AtkBin = encode_prefixed_optional(Atk, varint),
     JumpBin = encode_prefixed_optional(Jump, position),
     <<AtkBin/binary, JumpBin/binary>>;
-encode_debug_subscription_data(#goal_selector{priority = Priority, is_running = IsRunning, name = Name}, 4) ->
+encode_debug_subscription_data(#packet_records:goal_selector{priority = Priority, is_running = IsRunning, name = Name}, 4) ->
     PrioBin = encode_varint(Priority),
     RunBin = encode_bool(IsRunning),
     NameBin = encode_string(Name),
@@ -960,7 +959,7 @@ encode_debug_subscription_data({Priority, IsRunning, Name}, 4) ->
     RunBin = encode_bool(IsRunning),
     NameBin = encode_string(Name),
     <<PrioBin/binary, RunBin/binary, NameBin/binary>>;
-encode_debug_subscription_data(#entity_path{reached = Reached, next_block_index = NextIdx, block_position = Pos, nodes = Nodes, target_nodes = TargetNodes, open_set = OpenSet, closed_set = ClosedSet, max_node_distance = MaxDist}, 5) ->
+encode_debug_subscription_data(#packet_records:entity_path{reached = Reached, next_block_index = NextIdx, block_position = Pos, nodes = Nodes, target_nodes = TargetNodes, open_set = OpenSet, closed_set = ClosedSet, max_node_distance = MaxDist}, 5) ->
     ReachedBin = encode_bool(Reached),
     NextIdxBin = encode_int(NextIdx),
     PosBin = encode_position(Pos),
@@ -980,11 +979,11 @@ encode_debug_subscription_data({Reached, NextIdx, Pos, Nodes, TargetNodes, OpenS
     ClosedSetBin = encode_prefixed_array(ClosedSet, debug_path_node),
     MaxDistBin = encode_float(MaxDist),
     <<ReachedBin/binary, NextIdxBin/binary, PosBin/binary, NodesBin/binary, TargetNodesBin/binary, OpenSetBin/binary, ClosedSetBin/binary, MaxDistBin/binary>>;
-encode_debug_subscription_data(#entity_block_intersection{id = ID}, 6) ->
+encode_debug_subscription_data(#packet_records:entity_block_intersection{id = ID}, 6) ->
     encode_enum(ID);
 encode_debug_subscription_data(ID, 6) when is_integer(ID) ->
     encode_enum(ID);
-encode_debug_subscription_data(#bee_hive{hive_type = HiveType, occupant_count = OccCount, honey_level = HoneyLevel, sedated = Sedated}, 7) ->
+encode_debug_subscription_data(#packet_records:bee_hive{hive_type = HiveType, occupant_count = OccCount, honey_level = HoneyLevel, sedated = Sedated}, 7) ->
     TypeBin = encode_enum(HiveType),
     OccBin = encode_varint(OccCount),
     HoneyBin = encode_varint(HoneyLevel),
@@ -996,7 +995,7 @@ encode_debug_subscription_data({HiveType, OccCount, HoneyLevel, Sedated}, 7) ->
     HoneyBin = encode_varint(HoneyLevel),
     SedatedBin = encode_bool(Sedated),
     <<TypeBin/binary, OccBin/binary, HoneyBin/binary, SedatedBin/binary>>;
-encode_debug_subscription_data(#poi{position = Pos, poi_type = POIType, free_ticket_count = Count}, 8) ->
+encode_debug_subscription_data(#packet_records:poi{position = Pos, poi_type = POIType, free_ticket_count = Count}, 8) ->
     PosBin = encode_position(Pos),
     TypeBin = encode_enum(POIType),
     CountBin = encode_varint(Count),
@@ -1006,29 +1005,29 @@ encode_debug_subscription_data({Pos, POIType, Count}, 8) ->
     TypeBin = encode_enum(POIType),
     CountBin = encode_varint(Count),
     <<PosBin/binary, TypeBin/binary, CountBin/binary>>;
-encode_debug_subscription_data(#redstone_wire_orientation{id = ID}, 9) ->
+encode_debug_subscription_data(#packet_records:redstone_wire_orientation{id = ID}, 9) ->
     encode_varint(ID);
 encode_debug_subscription_data(ID, 9) when is_integer(ID) ->
     encode_varint(ID);
 encode_debug_subscription_data(_Data, 10) ->
     <<>>;
-encode_debug_subscription_data(#raid{positions = Positions}, 11) ->
+encode_debug_subscription_data(#packet_records:raid{positions = Positions}, 11) ->
     encode_prefixed_array(Positions, position);
 encode_debug_subscription_data(Positions, 11) when is_list(Positions) ->
     encode_prefixed_array(Positions, position);
-encode_debug_subscription_data(#structure{structures = Structures}, 12) ->
+encode_debug_subscription_data(#packet_records:structure{structures = Structures}, 12) ->
     encode_prefixed_array(Structures, debug_structure_info);
 encode_debug_subscription_data(Structures, 12) when is_list(Structures) ->
     encode_prefixed_array(Structures, debug_structure_info);
-encode_debug_subscription_data(#game_event_listener{listener_radius = Radius}, 13) ->
+encode_debug_subscription_data(#packet_records:game_event_listener{listener_radius = Radius}, 13) ->
     encode_varint(Radius);
 encode_debug_subscription_data(Radius, 13) when is_integer(Radius) ->
     encode_varint(Radius);
-encode_debug_subscription_data(#neighbor_update{position = Pos}, 14) ->
+encode_debug_subscription_data(#packet_records:neighbor_update{position = Pos}, 14) ->
     encode_position(Pos);
-encode_debug_subscription_data(Pos, 14) when is_tuple(Pos) ->
+encode_debug_subscription_data(Pos, 14) when is_record(Pos, packet_records, position); is_tuple(Pos) ->
     encode_position(Pos);
-encode_debug_subscription_data(#game_event{event = Event, x = X, y = Y, z = Z}, 15) ->
+encode_debug_subscription_data(#packet_records:game_event{event = Event, x = X, y = Y, z = Z}, 15) ->
     EventBin = encode_enum(Event),
     XBin = encode_double(X),
     YBin = encode_double(Y),
@@ -1041,7 +1040,7 @@ encode_debug_subscription_data({Event, X, Y, Z}, 15) ->
     ZBin = encode_double(Z),
     <<EventBin/binary, XBin/binary, YBin/binary, ZBin/binary>>.
 
-encode_debug_path_node(#debug_path_node{x = X, y = Y, z = Z, walk_cost = WalkCost, penalty = Penalty, open = Open, type = Type, heap_index = HeapIndex}) ->
+encode_debug_path_node(#packet_records:debug_path_node{x = X, y = Y, z = Z, walk_cost = WalkCost, penalty = Penalty, open = Open, type = Type, heap_index = HeapIndex}) ->
     encode_debug_path_node({X, Y, Z, WalkCost, Penalty, Open, Type, HeapIndex});
 encode_debug_path_node({X, Y, Z, WalkCost, Penalty, Open, Type, HeapIndex}) ->
     XBin = encode_int(X),
@@ -1054,7 +1053,7 @@ encode_debug_path_node({X, Y, Z, WalkCost, Penalty, Open, Type, HeapIndex}) ->
     HeapBin = encode_int(HeapIndex),
     <<XBin/binary, YBin/binary, ZBin/binary, WalkBin/binary, PenBin/binary, OpenBin/binary, TypeBin/binary, HeapBin/binary>>.
 
-encode_debug_structure_info(#debug_structure_info{min_x = MinX, min_y = MinY, min_z = MinZ, max_x = MaxX, max_y = MaxY, max_z = MaxZ, pieces = Pieces}) ->
+encode_debug_structure_info(#packet_records:debug_structure_info{min_x = MinX, min_y = MinY, min_z = MinZ, max_x = MaxX, max_y = MaxY, max_z = MaxZ, pieces = Pieces}) ->
     encode_debug_structure_info({{MinX, MinY, MinZ, MaxX, MaxY, MaxZ}, Pieces});
 encode_debug_structure_info({{MinX, MinY, MinZ, MaxX, MaxY, MaxZ}, Pieces}) ->
     MinXBin = encode_int(MinX),
@@ -1066,7 +1065,7 @@ encode_debug_structure_info({{MinX, MinY, MinZ, MaxX, MaxY, MaxZ}, Pieces}) ->
     PiecesBin = encode_prefixed_array(Pieces, debug_structure_piece),
     <<MinXBin/binary, MinYBin/binary, MinZBin/binary, MaxXBin/binary, MaxYBin/binary, MaxZBin/binary, PiecesBin/binary>>.
 
-encode_debug_structure_piece(#debug_structure_piece{min_x = MinX, min_y = MinY, min_z = MinZ, max_x = MaxX, max_y = MaxY, max_z = MaxZ, is_start = IsStart}) ->
+encode_debug_structure_piece(#packet_records:debug_structure_piece{min_x = MinX, min_y = MinY, min_z = MinZ, max_x = MaxX, max_y = MaxY, max_z = MaxZ, is_start = IsStart}) ->
     encode_debug_structure_piece({{MinX, MinY, MinZ, MaxX, MaxY, MaxZ}, IsStart});
 encode_debug_structure_piece({{MinX, MinY, MinZ, MaxX, MaxY, MaxZ}, IsStart}) ->
     MinXBin = encode_int(MinX),
@@ -1094,24 +1093,24 @@ debug_subscription_type_id(12) -> 12;
 debug_subscription_type_id(13) -> 13;
 debug_subscription_type_id(14) -> 14;
 debug_subscription_type_id(15) -> 15;
-debug_subscription_type_id(#debug_subscription_event{debug_subscription_type = Type}) when is_integer(Type) -> Type;
-debug_subscription_type_id(#debug_subscription_event{data = Data}) -> debug_subscription_type_id(Data);
-debug_subscription_type_id(#dedicated_server_tick_time{}) -> 0;
-debug_subscription_type_id(#bee{}) -> 1;
-debug_subscription_type_id(#villager_brain{}) -> 2;
-debug_subscription_type_id(#breeze{}) -> 3;
-debug_subscription_type_id(#goal_selector{}) -> 4;
-debug_subscription_type_id(#entity_path{}) -> 5;
-debug_subscription_type_id(#entity_block_intersection{}) -> 6;
-debug_subscription_type_id(#bee_hive{}) -> 7;
-debug_subscription_type_id(#poi{}) -> 8;
-debug_subscription_type_id(#redstone_wire_orientation{}) -> 9;
-debug_subscription_type_id(#village_section{}) -> 10;
-debug_subscription_type_id(#raid{}) -> 11;
-debug_subscription_type_id(#structure{}) -> 12;
-debug_subscription_type_id(#game_event_listener{}) -> 13;
-debug_subscription_type_id(#neighbor_update{}) -> 14;
-debug_subscription_type_id(#game_event{}) -> 15;
+debug_subscription_type_id(#packet_records:debug_subscription_event{debug_subscription_type = Type}) when is_integer(Type) -> Type;
+debug_subscription_type_id(#packet_records:debug_subscription_event{data = Data}) -> debug_subscription_type_id(Data);
+debug_subscription_type_id(#packet_records:dedicated_server_tick_time{}) -> 0;
+debug_subscription_type_id(#packet_records:bee{}) -> 1;
+debug_subscription_type_id(#packet_records:villager_brain{}) -> 2;
+debug_subscription_type_id(#packet_records:breeze{}) -> 3;
+debug_subscription_type_id(#packet_records:goal_selector{}) -> 4;
+debug_subscription_type_id(#packet_records:entity_path{}) -> 5;
+debug_subscription_type_id(#packet_records:entity_block_intersection{}) -> 6;
+debug_subscription_type_id(#packet_records:bee_hive{}) -> 7;
+debug_subscription_type_id(#packet_records:poi{}) -> 8;
+debug_subscription_type_id(#packet_records:redstone_wire_orientation{}) -> 9;
+debug_subscription_type_id(#packet_records:village_section{}) -> 10;
+debug_subscription_type_id(#packet_records:raid{}) -> 11;
+debug_subscription_type_id(#packet_records:structure{}) -> 12;
+debug_subscription_type_id(#packet_records:game_event_listener{}) -> 13;
+debug_subscription_type_id(#packet_records:neighbor_update{}) -> 14;
+debug_subscription_type_id(#packet_records:game_event{}) -> 15;
 debug_subscription_type_id(dedicated_server_tick_time) -> 0;
 debug_subscription_type_id(bee) -> 1;
 debug_subscription_type_id(villager_brain) -> 2;
@@ -1132,7 +1131,7 @@ debug_subscription_type_id(#{type := Type}) -> debug_subscription_type_id(Type).
 
 encode_nbt(Data) ->
     RawBin = case Data of
-        #nbt{nbt = NbtVal} -> nbt:encode(NbtVal);
+        #packet_records:nbt{nbt = NbtVal} -> nbt:encode(NbtVal);
         _ -> nbt:encode(Data)
     end,
     case RawBin of
@@ -1142,7 +1141,7 @@ encode_nbt(Data) ->
             RawBin
     end.
 
-encode_light_data(#light_data{
+encode_light_data(#packet_records:light_data{
     sky_light_mask = SkyMask,
     block_light_mask = BlockMask,
     empty_sky_light_mask = EmptySkyMask,
@@ -1159,25 +1158,25 @@ encode_light_data(#light_data{
     <<SkyMaskEnc/binary, BlockMaskEnc/binary, EmptySkyMaskEnc/binary, EmptyBlockMaskEnc/binary, SkyArraysEnc/binary, BlockArraysEnc/binary>>.
 
 
-extract_val(#varint{varint = V}) -> extract_val(V);
-extract_val(#varlong{varlong = V}) -> extract_val(V);
-extract_val(#enum{enum = V}) -> extract_val(V);
-extract_val(#optional{optional = V}) -> extract_val(V);
-extract_val(#byte{byte = V}) -> extract_val(V);
-extract_val(#ubyte{ubyte = V}) -> extract_val(V);
-extract_val(#short{short = V}) -> extract_val(V);
-extract_val(#ushort{ushort = V}) -> extract_val(V);
-extract_val(#int{int = V}) -> extract_val(V);
-extract_val(#long{long = V}) -> extract_val(V);
-extract_val(#float{float = V}) -> extract_val(V);
-extract_val(#double{double = V}) -> extract_val(V);
-extract_val(#string{string = V}) -> extract_val(V);
-extract_val(#identifier{identifier = V}) -> extract_val(V);
+extract_val(#packet_records:varint{varint = V}) -> extract_val(V);
+extract_val(#packet_records:varlong{varlong = V}) -> extract_val(V);
+extract_val(#packet_records:enum{enum = V}) -> extract_val(V);
+extract_val(#packet_records:optional{optional = V}) -> extract_val(V);
+extract_val(#packet_records:byte{byte = V}) -> extract_val(V);
+extract_val(#packet_records:ubyte{ubyte = V}) -> extract_val(V);
+extract_val(#packet_records:short{short = V}) -> extract_val(V);
+extract_val(#packet_records:ushort{ushort = V}) -> extract_val(V);
+extract_val(#packet_records:int{int = V}) -> extract_val(V);
+extract_val(#packet_records:long{long = V}) -> extract_val(V);
+extract_val(#packet_records:float{float = V}) -> extract_val(V);
+extract_val(#packet_records:double{double = V}) -> extract_val(V);
+extract_val(#packet_records:string{string = V}) -> extract_val(V);
+extract_val(#packet_records:identifier{identifier = V}) -> extract_val(V);
 extract_val(V) -> V.
 
 
 
-encode_lp_vec3(#lp_vec3{x = X, y = Y, z = Z}) ->
+encode_lp_vec3(#packet_records:lp_vec3{x = X, y = Y, z = Z}) ->
     encode_lp_vec3({X, Y, Z});
 encode_lp_vec3([X, Y, Z]) ->
     encode_lp_vec3({X, Y, Z});
@@ -1218,7 +1217,7 @@ pack_lp_vec3(Val) ->
     Clamped = max(-1.0, min(1.0, float(Val))),
     round((Clamped * 0.5 + 0.5) * 32766.0) band 16#7FFF.
 
-encode_seen_advancements(#seen_advancements{action = Action, tab_id = TabId}) ->
+encode_seen_advancements(#packet_records:seen_advancements{action = Action, tab_id = TabId}) ->
     ActionBin = encode_type(Action, {enum, varint}),
     TabIdBin = encode_type(TabId, {optional, identifier, extract_val(Action) =:= 0}),
     <<ActionBin/binary, TabIdBin/binary>>;
@@ -1227,7 +1226,7 @@ encode_seen_advancements({Action, TabId}) ->
     TabIdBin = encode_type(TabId, {optional, identifier, extract_val(Action) =:= 0}),
     <<ActionBin/binary, TabIdBin/binary>>.
 
-encode_boss_bar(#boss_bar{
+encode_boss_bar(#packet_records:boss_bar{
     uuid = UUID,
     action = Action,
     title = Title,
@@ -1262,7 +1261,7 @@ encode_boss_bar(#boss_bar{
     end,
     <<UUIDBin/binary, ActionBin/binary, Payload/binary>>.
 
-encode_node(#node{
+encode_node(#packet_records:node{
     flags = Flags,
     children = Children,
     redirect_node = RedirectNode,
@@ -1293,7 +1292,7 @@ encode_node(#node{
     SuggestionsBin = encode_optional(SuggestionsType, identifier, HasSuggestions),
     <<FlagsBin/binary, ChildrenBin/binary, RedirectBin/binary, NameBin/binary, ParserIDBin/binary, PropertiesBin/binary, SuggestionsBin/binary>>;
 encode_node({Flags, Children, RedirectNode, Name, ParserID, Properties, SuggestionsType}) ->
-    encode_node(#node{
+    encode_node(#packet_records:node{
         flags = Flags,
         children = Children,
         redirect_node = RedirectNode,
@@ -1303,7 +1302,7 @@ encode_node({Flags, Children, RedirectNode, Name, ParserID, Properties, Suggesti
         suggestions_type = SuggestionsType
     });
 encode_node({Flags, _ChildrenCount, Children, RedirectNode, Name, ParserID, Properties, SuggestionsType}) ->
-    encode_node(#node{
+    encode_node(#packet_records:node{
         flags = Flags,
         children = Children,
         redirect_node = RedirectNode,
@@ -1379,7 +1378,7 @@ encode_parser_properties(_Properties, _PID) ->
     <<>>.
 
 
-encode_delete_chat(#delete_chat{
+encode_delete_chat(#packet_records:delete_chat{
     message_id = MsgId,
     signature = Signature
 }) ->
@@ -1389,7 +1388,7 @@ encode_delete_chat(#delete_chat{
     SignatureBin = encode_optional(Signature, {byte_array, 256}, IsTrue),
     <<MsgIdBin/binary, SignatureBin/binary>>.
 
-encode_chat_type(#chat_type{
+encode_chat_type(#packet_records:chat_type{
     translation_key = TranslationKey,
     parameters = Parameters,
     style = Style
@@ -1404,9 +1403,9 @@ encode_chat_type({TranslationKey, Parameters, Style}) ->
     StyleBin = encode_type(Style, nbt),
     <<TransKeyBin/binary, ParamsBin/binary, StyleBin/binary>>.
 
-encode_player_info_update(#player_info_update{actions = Actions, players = Players}) ->
+encode_player_info_update(#packet_records:player_info_update{actions = Actions, players = Players}) ->
     encode_player_info_update(Actions, Players);
-encode_player_info_update(#'minecraft:player_info_update'{actions = Actions, players = Players}) ->
+encode_player_info_update(#packet_records:'minecraft:player_info_update'{actions = Actions, players = Players}) ->
     encode_player_info_update(Actions, Players);
 encode_player_info_update({Actions, Players}) ->
     encode_player_info_update(Actions, Players).
@@ -1418,7 +1417,7 @@ encode_player_info_update(Actions, Players) ->
     PlayersBin = iolist_to_binary([encode_player_info_entry(Entry, ActionsVal) || Entry <- Players]),
     <<ActionsBin/binary, CountBin/binary, PlayersBin/binary>>.
 
-encode_player_info_entry(#player_info_entry{uuid = UUID, actions = Actions}, ActionsMask) ->
+encode_player_info_entry(#packet_records:player_info_entry{uuid = UUID, actions = Actions}, ActionsMask) ->
     UUIDBin = encode_type(UUID, uuid),
     ActionsBin = encode_player_actions(Actions, ActionsMask),
     <<UUIDBin/binary, ActionsBin/binary>>;
@@ -1506,7 +1505,7 @@ encode_action_update_list_order({update_list_order, ListOrder}) ->
 encode_action_update_list_order(ListOrder) ->
     encode_type(ListOrder, varint).
 
-encode_set_equipment(#set_equipment{entity_id = EntityID, equipment = Equipment}) ->
+encode_set_equipment(#packet_records:set_equipment{entity_id = EntityID, equipment = Equipment}) ->
     encode_set_equipment(EntityID, Equipment);
 encode_set_equipment({EntityID, Equipment}) ->
     encode_set_equipment(EntityID, Equipment).
@@ -1534,7 +1533,7 @@ encode_equipment_list([Entry | Rest]) ->
     RestBin = encode_equipment_list(Rest),
     <<SlotBin/binary, ItemBin/binary, RestBin/binary>>.
 
-encode_set_objective(#set_objective{
+encode_set_objective(#packet_records:set_objective{
     objective_name = ObjectiveName,
     mode = Mode,
     objective_value = ObjectiveValue,
@@ -1609,7 +1608,7 @@ encode_number_format({2, Content}) ->
     ContentBin = encode_type(Content, text_component),
     <<FormatIDBin/binary, ContentBin/binary>>.
 
-encode_set_player_team(#set_player_team{
+encode_set_player_team(#packet_records:set_player_team{
     team_name = TeamName,
     method = Method,
     team_display_name = TeamDisplayName,
@@ -1671,7 +1670,7 @@ encode_set_player_team(TeamName, Method0, TeamDisplayName, TeamPrefix, TeamSuffi
     end,
     <<NameBin/binary, MethodBin/binary, Payload/binary>>.
 
-extract_entities_list(#prefixed_array{prefixed_array = List}) -> List;
+extract_entities_list(#packet_records:prefixed_array{prefixed_array = List}) -> List;
 extract_entities_list(List) when is_list(List) -> List;
 extract_entities_list(undefined) -> [].
 
@@ -1727,7 +1726,7 @@ encode_team_color(italic) -> 20;
 encode_team_color(reset) -> 21;
 encode_team_color(V) -> extract_val(V).
 
-encode_waypoint_data(#waypoint_data{
+encode_waypoint_data(#packet_records:waypoint_data{
     waypoint_type = Type,
     x = X,
     y = Y,
@@ -1783,7 +1782,7 @@ encode_waypoint_data(Type0, X0, Y0, Z0, Angle0) ->
     end,
     <<TypeBin/binary, PayloadBin/binary>>.
 
-encode_stop_sound(#stop_sound{
+encode_stop_sound(#packet_records:stop_sound{
     flags = Flags,
     source = Source,
     sound = Sound
@@ -1800,7 +1799,7 @@ encode_stop_sound(Map) when is_map(Map) ->
     Source = maps:get(source, Map, undefined),
     Sound = maps:get(sound, Map, undefined),
     encode_stop_sound(Flags, Source, Sound);
-encode_stop_sound(Source) when is_atom(Source); is_integer(Source); is_binary(Source); is_tuple(Source) ->
+encode_stop_sound(Source) when is_atom(Source); is_integer(Source); is_binary(Source); is_tuple(Source); is_record(Source) ->
     encode_stop_sound(undefined, Source, undefined).
 
 encode_stop_sound(Flags0, Source0, Sound0) ->
@@ -1840,7 +1839,7 @@ encode_stop_sound_source(ambient) -> 8;
 encode_stop_sound_source(voice) -> 9;
 encode_stop_sound_source(V) -> extract_val(V).
 
-encode_set_score(#set_score{
+encode_set_score(#packet_records:set_score{
     entity_name = EntityName,
     objective_name = ObjectiveName,
     value = Value,
@@ -1877,7 +1876,7 @@ encode_set_score(EntityName, ObjectiveName, Value, DisplayName, NumberFormat) ->
     end,
     <<EntityBin/binary, ObjectiveBin/binary, ValueBin/binary, DisplayBin/binary, FormatBin/binary>>.
 
-encode_update_advancements(#update_advancements{
+encode_update_advancements(#packet_records:update_advancements{
     reset = Reset,
     advancement_mapping = AdvancementMapping,
     identifiers = Identifiers,
@@ -1894,7 +1893,7 @@ encode_update_advancements(Reset, AdvancementMapping, Identifiers, ProgressMappi
     ProgBin   = encode_prefixed_array(ProgressMapping, [identifier, advancement_progress]),
     <<ResetBin/binary, MappingBin/binary, IdentBin/binary, ProgBin/binary>>.
 
-encode_type_advancement(#advancement{
+encode_type_advancement(#packet_records:advancement{
     parent_id      = ParentId,
     display_data   = DisplayData,
     requirements   = Requirements,
@@ -1917,12 +1916,12 @@ encode_prefixed_optional_advancement_display(undefined) ->
     encode_bool(false);
 encode_prefixed_optional_advancement_display({some, Display}) ->
     <<(encode_bool(true))/binary, (encode_type_advancement_display(Display))/binary>>;
-encode_prefixed_optional_advancement_display(#advancement_display{} = Display) ->
+encode_prefixed_optional_advancement_display(#packet_records:advancement_display{} = Display) ->
     <<(encode_bool(true))/binary, (encode_type_advancement_display(Display))/binary>>;
 encode_prefixed_optional_advancement_display(Display) when is_tuple(Display); is_map(Display) ->
     <<(encode_bool(true))/binary, (encode_type_advancement_display(Display))/binary>>.
 
-encode_type_advancement_display(#advancement_display{
+encode_type_advancement_display(#packet_records:advancement_display{
     title              = Title,
     description        = Description,
     icon               = Icon,
@@ -1952,7 +1951,7 @@ encode_type_advancement_display(Title, Description, Icon, FrameType, Flags0, BgT
     <<TitleBin/binary, DescBin/binary, IconBin/binary, FrameBin/binary,
       FlagsBin/binary, BgBin/binary, XBin/binary, YBin/binary>>.
 
-encode_type_advancement_progress(#advancement_progress{criteria = Criteria}) ->
+encode_type_advancement_progress(#packet_records:advancement_progress{criteria = Criteria}) ->
     encode_type_advancement_progress(Criteria);
 encode_type_advancement_progress(Criteria) when is_list(Criteria) ->
     encode_prefixed_array(Criteria, [identifier, {prefixed_optional, long}]).

@@ -1,5 +1,4 @@
 -module(registry_loader).
--include("src/data_types/records.hrl").
 
 -export([
     required_registries/0,
@@ -89,7 +88,7 @@ get_registry_entry_names(RegId) ->
 send_all_registries(State) ->
     Registries = load_all_registries(),
     lists:foreach(fun({RegId, Entries}) ->
-        Record = #'minecraft:registry_data'{registry_id = RegId, entries = Entries},
+        Record = #packet_records:'minecraft:registry_data'{registry_id = RegId, entries = Entries},
         player:send_message('minecraft:registry_data', Record, State)
     end, Registries),
 

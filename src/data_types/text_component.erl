@@ -1,6 +1,5 @@
 -module(text_component).
 
--include("src/data_types/records.hrl").
 
 -export([
 	 decode/1,
@@ -31,7 +30,7 @@ from_snbt(SNBT) ->
     normalize(Tags).
 
 -spec to_snbt(term()) -> binary().
-to_snbt(#text_component{component_map = Map}) ->
+to_snbt(#packet_records:text_component{component_map = Map}) ->
     to_snbt(Map);
 to_snbt(Map) when is_map(Map) ->
     NbtTags = to_nbt_tags(Map),

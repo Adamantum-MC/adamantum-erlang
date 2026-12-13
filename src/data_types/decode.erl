@@ -1,5 +1,4 @@
 -module(decode).
--include("src/data_types/records.hrl").
 
 -export([decode_type/2, decode_message/2, extract_value/1]).
 decode_message(Data, Packet_name) ->
@@ -165,27 +164,27 @@ decode_type(Data, Type) ->
             component_decode:decode_component(Data, Type)
     end.
 
-extract_value(#bool{bool = V}) -> V;
-extract_value(#byte{byte = V}) -> V;
-extract_value(#ubyte{ubyte = V}) -> V;
-extract_value(#short{short = V}) -> V;
-extract_value(#ushort{ushort = V}) -> V;
-extract_value(#int{int = V}) -> V;
-extract_value(#long{long = V}) -> V;
-extract_value(#float{float = V}) -> V;
-extract_value(#double{double = V}) -> V;
-extract_value(#uuid{uuid = V}) -> V;
-extract_value(#string{string = V}) -> V;
-extract_value(#identifier{identifier = V}) -> extract_value(V);
-extract_value(#varint{varint = V}) -> V;
-extract_value(#varlong{varlong = V}) -> V;
-extract_value(#enum{enum = V}) -> extract_value(V);
-extract_value(#optional{optional = V}) -> extract_value(V);
-extract_value(#prefixed_optional{some = some, prefixed_optional = V}) -> extract_value(V);
-extract_value(#prefixed_optional{some = none}) -> undefined;
-extract_value(#byte_array{byte_array = V}) -> V;
-extract_value(#array{array = V}) -> [extract_value(Elem) || Elem <- V];
-extract_value(#prefixed_array{prefixed_array = V}) -> [extract_value(Elem) || Elem <- V];
+extract_value(#packet_records:bool{bool = V}) -> V;
+extract_value(#packet_records:byte{byte = V}) -> V;
+extract_value(#packet_records:ubyte{ubyte = V}) -> V;
+extract_value(#packet_records:short{short = V}) -> V;
+extract_value(#packet_records:ushort{ushort = V}) -> V;
+extract_value(#packet_records:int{int = V}) -> V;
+extract_value(#packet_records:long{long = V}) -> V;
+extract_value(#packet_records:float{float = V}) -> V;
+extract_value(#packet_records:double{double = V}) -> V;
+extract_value(#packet_records:uuid{uuid = V}) -> V;
+extract_value(#packet_records:string{string = V}) -> V;
+extract_value(#packet_records:identifier{identifier = V}) -> extract_value(V);
+extract_value(#packet_records:varint{varint = V}) -> V;
+extract_value(#packet_records:varlong{varlong = V}) -> V;
+extract_value(#packet_records:enum{enum = V}) -> extract_value(V);
+extract_value(#packet_records:optional{optional = V}) -> extract_value(V);
+extract_value(#packet_records:prefixed_optional{some = some, prefixed_optional = V}) -> extract_value(V);
+extract_value(#packet_records:prefixed_optional{some = none}) -> undefined;
+extract_value(#packet_records:byte_array{byte_array = V}) -> V;
+extract_value(#packet_records:array{array = V}) -> [extract_value(Elem) || Elem <- V];
+extract_value(#packet_records:prefixed_array{prefixed_array = V}) -> [extract_value(Elem) || Elem <- V];
 extract_value(V) when is_list(V) -> [extract_value(Elem) || Elem <- V];
 extract_value(V) when is_tuple(V) -> [extract_value(X) || X <- tuple_to_list(V)];
 extract_value(V) -> V.
@@ -197,60 +196,60 @@ decode_nbt(Data) ->
         _ -> Data
     end,
     case nbt:decode(NormalizedData) of
-        {Data2, Map} -> {Data2, #nbt{nbt = Map}};
-        Map when is_list(Map) -> {<<>>, #nbt{nbt = Map}}
+        {Data2, Map} -> {Data2, #packet_records:nbt{nbt = Map}};
+        Map when is_list(Map) -> {<<>>, #packet_records:nbt{nbt = Map}}
     end.
 
 decode_bool(Data) ->
     <<Bool:8, Data2/binary>> = Data,
-    {Data2, #bool{bool = Bool =:= 1}}.
+    {Data2, #packet_records:bool{bool = Bool =:= 1}}.
 
 decode_byte(Data) ->
     <<Byte:8/signed-integer, Data2/binary>> = Data,
-    {Data2, #byte{byte = Byte}}.
+    {Data2, #packet_records:byte{byte = Byte}}.
 
 decode_ubyte(Data) ->
     <<UByte:8/unsigned-integer, Data2/binary>> = Data,
-    {Data2, #ubyte{ubyte = UByte}}.
+    {Data2, #packet_records:ubyte{ubyte = UByte}}.
 
 decode_short(Data) ->
     <<Short:16/signed-integer, Data2/binary>> = Data,
-    {Data2, #short{short = Short}}.
+    {Data2, #packet_records:short{short = Short}}.
 
 decode_ushort(Data) ->
     <<UShort:16/unsigned-integer, Data2/binary>> = Data,
-    {Data2, #ushort{ushort = UShort}}.
+    {Data2, #packet_records:ushort{ushort = UShort}}.
 
 decode_int(Data) ->
     <<Int:32/signed-integer, Data2/binary>> = Data,
-    {Data2, #int{int = Int}}.
+    {Data2, #packet_records:int{int = Int}}.
 
 decode_long(Data) ->
     <<Long:64/signed-integer, Data2/binary>> = Data,
-    {Data2, #long{long = Long}}.
+    {Data2, #packet_records:long{long = Long}}.
 
 decode_float(Data) ->
     <<Float:32/float, Data2/binary>> = Data,
-    {Data2, #float{float = Float}}.
+    {Data2, #packet_records:float{float = Float}}.
 
 decode_double(Data) ->
     <<Double:64/float, Data2/binary>> = Data,
-    {Data2, #double{double = Double}}.
+    {Data2, #packet_records:double{double = Double}}.
 
 decode_string(Data) ->
-    {Data1, #varint{varint = Length}} = decode_varint(Data),
+    {Data1, #packet_records:varint{varint = Length}} = decode_varint(Data),
     <<String:Length/binary, Data2/binary>> = Data1,
     String2 = binary_to_list(String),
-    {Data2, #string{string = String2}}.
+    {Data2, #packet_records:string{string = String2}}.
 
 decode_identifier(Data) ->
-    {Data1, #string{string = String}} = decode_string(Data),
-    {Data1, #identifier{identifier = String}}.
+    {Data1, #packet_records:string{string = String}} = decode_string(Data),
+    {Data1, #packet_records:identifier{identifier = String}}.
 
 decode_angle(Data) ->
     <<AngleByte:8/signed-integer, Data2/binary>> = Data,
     DegAngle = AngleByte * 360.0 / 256.0,
-    {Data2, #angle{angle = DegAngle}}.
+    {Data2, #packet_records:angle{angle = DegAngle}}.
 
 decode_varint(Data) when is_binary(Data) ->
     decode_varint(Data, 0, 0).
@@ -265,7 +264,7 @@ decode_varint(<<0:1, Number:7, Rest/binary>>, Position, Acc) ->
 	      V when V >= 16#80000000 -> V - 16#100000000;
 	      V -> V
 	  end,
-    {Rest, #varint{varint = Val}};
+    {Rest, #packet_records:varint{varint = Val}};
 decode_varint(<<>>, _, _) ->
     {error, "insufficient data"}.
 
@@ -282,23 +281,23 @@ decode_varlong(<<0:1, Number:7, Rest/binary>>, Position, Acc) ->
 	      V when V >= 16#8000000000000000 -> V - 16#10000000000000000;
 	      V -> V
 	  end,
-    {Rest, #varlong{varlong = Val}};
+    {Rest, #packet_records:varlong{varlong = Val}};
 decode_varlong(<<>>, _, _) ->
     {error, "insufficient data"}.
 
 decode_position(Data) ->
     <<X:26/signed-integer, Z:26/signed-integer, Y:12/signed-integer, Data2/binary>> = Data,
-    {Data2, #position{x = X, y = Y, z = Z}}.
+    {Data2, #packet_records:position{x = X, y = Y, z = Z}}.
 
 decode_uuid(Data) ->
     <<UUID:128/bitstring, Data2/binary>> = Data,
-    {Data2, #uuid{uuid = UUID}}.
+    {Data2, #packet_records:uuid{uuid = UUID}}.
 
 decode_bitset(Data) ->
-    {Data2, #varint{varint = NumLongs}} = decode_varint(Data),
+    {Data2, #packet_records:varint{varint = NumLongs}} = decode_varint(Data),
     {Data3, Longs} = decode_bitset_longs(Data2, NumLongs, []),
     BitSetVal = longs_to_int(Longs),
-    {Data3, #bitset{bitset = BitSetVal}}.
+    {Data3, #packet_records:bitset{bitset = BitSetVal}}.
 
 decode_bitset_longs(Data, 0, Acc) ->
     {Data, lists:reverse(Acc)};
@@ -313,21 +312,21 @@ longs_to_int(Longs) ->
     end, MSB, Rest).
 
 decode_fixed_bitset(Data) ->
-    {Data2, #varint{varint = Length}} = decode_varint(Data),
+    {Data2, #packet_records:varint{varint = Length}} = decode_varint(Data),
     <<Bit_set:Length/signed-integer, Data3/binary>> = Data2,
-    {Data3, #fixed_bitset{fixed_bitset = Bit_set}}.
+    {Data3, #packet_records:fixed_bitset{fixed_bitset = Bit_set}}.
 
 decode_byte_array(Data) ->
-    {<<>>, #byte_array{byte_array = Data}}.
+    {<<>>, #packet_records:byte_array{byte_array = Data}}.
 
 decode_byte_array(Data, Length) when is_integer(Length) ->
     <<ByteArray:Length/binary, Data2/binary>> = Data,
-    {Data2, #byte_array{byte_array = ByteArray}};
+    {Data2, #packet_records:byte_array{byte_array = ByteArray}};
 decode_byte_array(Data, PrefixType) when is_atom(PrefixType) ->
     {RestData, PrefixRec} = decode_type_internal(Data, PrefixType),
     Length = extract_value(PrefixRec),
     <<ByteArray:Length/binary, Data2/binary>> = RestData,
-    {Data2, #byte_array{byte_array = ByteArray}}.
+    {Data2, #packet_records:byte_array{byte_array = ByteArray}}.
 
 decode_optional(Data, Types, true) when is_list(Types) ->
     {DecodedFields, RestData} = lists:mapfoldl(
@@ -338,15 +337,15 @@ decode_optional(Data, Types, true) when is_list(Types) ->
         Data,
         Types
     ),
-    {RestData, #optional{some = some, optional = list_to_tuple(DecodedFields)}};
+    {RestData, #packet_records:optional{some = some, optional = list_to_tuple(DecodedFields)}};
 decode_optional(Data, Type, true) ->
     {RestData, Value} = decode_type(Data, Type),
-    {RestData, #optional{some = some, optional = Value}};
+    {RestData, #packet_records:optional{some = some, optional = Value}};
 decode_optional(Data, _Type, false) ->
-    {Data, #optional{some = none, optional = none}}.
+    {Data, #packet_records:optional{some = none, optional = none}}.
 
 decode_prefixed_optional(Data, InnerTypes) when is_list(InnerTypes) ->
-    {RestData, #bool{bool = IsPresent}} = decode_bool(Data),
+    {RestData, #packet_records:bool{bool = IsPresent}} = decode_bool(Data),
     case IsPresent of
         true ->
             {DecodedFields, RestData2} = lists:mapfoldl(
@@ -357,18 +356,18 @@ decode_prefixed_optional(Data, InnerTypes) when is_list(InnerTypes) ->
                 RestData,
                 InnerTypes
             ),
-            {RestData2, #prefixed_optional{some = some, prefixed_optional = list_to_tuple(DecodedFields)}};
+            {RestData2, #packet_records:prefixed_optional{some = some, prefixed_optional = list_to_tuple(DecodedFields)}};
         false ->
-            {RestData, #prefixed_optional{some = none, prefixed_optional = none}}
+            {RestData, #packet_records:prefixed_optional{some = none, prefixed_optional = none}}
     end;
 decode_prefixed_optional(Data, InnerType) ->
-    {RestData, #bool{bool = IsPresent}} = decode_bool(Data),
+    {RestData, #packet_records:bool{bool = IsPresent}} = decode_bool(Data),
     case IsPresent of
         true ->
             {RestData2, DecodedValue} = decode_type(RestData, InnerType),
-            {RestData2, #prefixed_optional{some = some, prefixed_optional = DecodedValue}};
+            {RestData2, #packet_records:prefixed_optional{some = some, prefixed_optional = DecodedValue}};
         false ->
-            {RestData, #prefixed_optional{some = none, prefixed_optional = none}}
+            {RestData, #packet_records:prefixed_optional{some = none, prefixed_optional = none}}
     end.
 
 decode_id_or_x(Data) ->
@@ -378,16 +377,16 @@ decode_id_or_x(Data, InnerType) ->
     case decode_varint(Data) of
         {error, Reason} ->
             {error, Reason};
-        {Rest1, #varint{varint = 0}} ->
+        {Rest1, #packet_records:varint{varint = 0}} ->
             case decode_type(Rest1, InnerType) of
                 {error, Reason} ->
                     {error, Reason};
                 {Rest2, Value} ->
-                    {Rest2, #id_or_x{id_or_x = Value}}
+                    {Rest2, #packet_records:id_or_x{id_or_x = Value}}
             end;
-        {Rest1, #varint{varint = WireID}} when is_integer(WireID), WireID > 0 ->
-            {Rest1, #id_or_x{id_or_x = WireID - 1}};
-        {_Rest1, #varint{varint = WireID}} when is_integer(WireID), WireID < 0 ->
+        {Rest1, #packet_records:varint{varint = WireID}} when is_integer(WireID), WireID > 0 ->
+            {Rest1, #packet_records:id_or_x{id_or_x = WireID - 1}};
+        {_Rest1, #packet_records:varint{varint = WireID}} when is_integer(WireID), WireID < 0 ->
             {error, "invalid id_or_x id"}
     end.
 
@@ -401,29 +400,29 @@ decode_array(Data, ElemType, Count) when is_integer(Count), Count >= 0 ->
     decode_array_loop(Data, Count, ElemType, []).
 
 decode_array_loop(Data, 0, _ElemType, Acc) ->
-    {Data, #array{array = lists:reverse(Acc)}};
+    {Data, #packet_records:array{array = lists:reverse(Acc)}};
 decode_array_loop(Data, Count, ElemType, Acc) ->
     {RestData, Elem} = decode_type(Data, ElemType),
     decode_array_loop(RestData, Count - 1, ElemType, [Elem | Acc]).
 
 decode_prefixed_array(Data, ElemType) ->
-    {RestData, #varint{varint = Count}} = decode_varint(Data),
-    {RestData2, #array{array = Array}} = decode_array(RestData, Count, ElemType),
-    {RestData2, #prefixed_array{prefixed_array = Array}}.
+    {RestData, #packet_records:varint{varint = Count}} = decode_varint(Data),
+    {RestData2, #packet_records:array{array = Array}} = decode_array(RestData, Count, ElemType),
+    {RestData2, #packet_records:prefixed_array{prefixed_array = Array}}.
 
 decode_prefixed_array(Data, varint, ElemType) ->
     decode_prefixed_array(Data, ElemType);
 decode_prefixed_array(Data, PrefixType, ElemType) ->
     {RestData, PrefixRec} = decode_type(Data, PrefixType),
     Count = extract_value(PrefixRec),
-    {RestData2, #array{array = Array}} = decode_array(RestData, Count, ElemType),
-    {RestData2, #prefixed_array{prefixed_array = Array}}.
+    {RestData2, #packet_records:array{array = Array}} = decode_array(RestData, Count, ElemType),
+    {RestData2, #packet_records:prefixed_array{prefixed_array = Array}}.
 
 decode_array_list(Data, Count, ElemList) when is_integer(Count), Count >= 0, is_list(ElemList) ->
     decode_array_loop_list(Data, Count, ElemList, []).
 
 decode_array_loop_list(Data, 0, _ElemList, Acc) ->
-    {Data, #array{array = lists:reverse(Acc)}};
+    {Data, #packet_records:array{array = lists:reverse(Acc)}};
 decode_array_loop_list(Data, Count, ElemList, Acc) ->
     {DecodedFields, RestData} = lists:mapfoldl(
         fun(ElemType, AccData) ->
@@ -442,8 +441,8 @@ decode_prefixed_array_list(Data, ElemList) ->
 decode_prefixed_array_list(Data, PrefixType, ElemList) ->
     {RestData, PrefixRec} = decode_type(Data, PrefixType),
     Count = extract_value(PrefixRec),
-    {RestData2, #array{array = Array}} = decode_array_list(RestData, Count, ElemList),
-    {RestData2, #prefixed_array{prefixed_array = Array}}.
+    {RestData2, #packet_records:array{array = Array}} = decode_array_list(RestData, Count, ElemList),
+    {RestData2, #packet_records:prefixed_array{prefixed_array = Array}}.
 
 decode_enum(Data) ->
     decode_enum(Data, varint).
@@ -451,8 +450,8 @@ decode_enum(Data) ->
 decode_enum(Data, InnerType) when is_atom(InnerType) ->
     case decode_type_internal(Data, InnerType) of
         {error, Reason} -> {error, Reason};
-        {Rest, Rec} when is_tuple(Rec), element(1, Rec) =:= enum -> {Rest, Rec};
-        {Rest, Rec} -> {Rest, #enum{enum = extract_value(Rec)}}
+        {Rest, #packet_records:enum{} = Rec} -> {Rest, Rec};
+        {Rest, Rec} -> {Rest, #packet_records:enum{enum = extract_value(Rec)}}
     end;
 decode_enum(Data, EnumList) when is_list(EnumList); is_map(EnumList) ->
     decode_enum(Data, varint, EnumList).
@@ -464,10 +463,10 @@ decode_enum(Data, InnerType, EnumList) ->
         {Rest, Rec} when is_list(EnumList) ->
             Val = extract_value(Rec),
             if is_integer(Val) andalso Val >= 0 andalso Val < length(EnumList) ->
-                    {Rest, #enum{enum = lists:nth(Val + 1, EnumList)}};
+                    {Rest, #packet_records:enum{enum = lists:nth(Val + 1, EnumList)}};
                true ->
                     case lists:member(Val, EnumList) of
-                        true -> {Rest, #enum{enum = Val}};
+                        true -> {Rest, #packet_records:enum{enum = Val}};
                         false -> {error, "invalid enum value"}
                     end
             end;
@@ -475,10 +474,10 @@ decode_enum(Data, InnerType, EnumList) ->
             Val = extract_value(Rec),
             case EnumList of
 		#{Val := MappedVal} ->
-		    {Rest, #enum{enum = MappedVal}};
+		    {Rest, #packet_records:enum{enum = MappedVal}};
 		#{} ->
 		    case lists:member(Val, maps:values(EnumList)) of
-                        true -> {Rest, #enum{enum = Val}};
+                        true -> {Rest, #packet_records:enum{enum = Val}};
                         false -> {error, "invalid enum value"}
                     end
 	    end
@@ -492,23 +491,23 @@ decode_type_internal(Data, InnerType) ->
     decode_type(Data, InnerType).
 
 decode_slot(Data) ->
-    {Rest1, #varint{varint = ItemCount}} = decode_varint(Data),
+    {Rest1, #packet_records:varint{varint = ItemCount}} = decode_varint(Data),
     case ItemCount of
         0 ->
-            {Rest1, #slot{item_count = 0, itemID = undefined, components_to_add = [], components_to_remove = []}};
+            {Rest1, #packet_records:slot{item_count = 0, itemID = undefined, components_to_add = [], components_to_remove = []}};
         _ ->
-            {Rest2, #varint{varint = ItemID}}  = decode_varint(Rest1),
-            {Rest3, #varint{varint = NAdd}}    = decode_varint(Rest2),
-            {Rest4, #varint{varint = NRemove}} = decode_varint(Rest3),
+            {Rest2, #packet_records:varint{varint = ItemID}}  = decode_varint(Rest1),
+            {Rest3, #packet_records:varint{varint = NAdd}}    = decode_varint(Rest2),
+            {Rest4, #packet_records:varint{varint = NRemove}} = decode_varint(Rest3),
             {Rest5, ComponentsToAdd}    = decode_slot_add_components(Rest4, NAdd, []),
             {Rest6, ComponentsToRemove} = decode_slot_remove_components(Rest5, NRemove, []),
-            {Rest6, #slot{item_count = ItemCount, itemID = ItemID, components_to_add = ComponentsToAdd, components_to_remove = ComponentsToRemove}}
+            {Rest6, #packet_records:slot{item_count = ItemCount, itemID = ItemID, components_to_add = ComponentsToAdd, components_to_remove = ComponentsToRemove}}
     end.
 
 decode_slot_add_components(Data, 0, Acc) ->
     {Data, lists:reverse(Acc)};
 decode_slot_add_components(Data, N, Acc) ->
-    {Rest1, #varint{varint = TypeId}} = decode_varint(Data),
+    {Rest1, #packet_records:varint{varint = TypeId}} = decode_varint(Data),
     {Rest2, ComponentData} = component_decode:decode_component(TypeId, Rest1),
     decode_slot_add_components(Rest2, N - 1, [{TypeId, ComponentData} | Acc]).
 
@@ -516,68 +515,68 @@ decode_slot_add_components(Data, N, Acc) ->
 decode_slot_remove_components(Data, 0, Acc) ->
     {Data, lists:reverse(Acc)};
 decode_slot_remove_components(Data, N, Acc) ->
-    {Rest1, #varint{varint = TypeId}} = decode_varint(Data),
+    {Rest1, #packet_records:varint{varint = TypeId}} = decode_varint(Data),
     decode_slot_remove_components(Rest1, N - 1, [TypeId | Acc]).
 
 decode_hashed_slot(Data) ->
-    {Rest1, #bool{bool = HasItem}} = decode_bool(Data),
+    {Rest1, #packet_records:bool{bool = HasItem}} = decode_bool(Data),
     case HasItem of
         false ->
-            {Rest1, #hashed_slot{item_count = 0, itemID = undefined, components_to_add = [], components_to_remove = []}};
+            {Rest1, #packet_records:hashed_slot{item_count = 0, itemID = undefined, components_to_add = [], components_to_remove = []}};
         true ->
-            {Rest2, #varint{varint = ItemID}}    = decode_varint(Rest1),
-            {Rest3, #varint{varint = ItemCount}} = decode_varint(Rest2),
-            {Rest4, #varint{varint = NAdd}}      = decode_varint(Rest3),
+            {Rest2, #packet_records:varint{varint = ItemID}}    = decode_varint(Rest1),
+            {Rest3, #packet_records:varint{varint = ItemCount}} = decode_varint(Rest2),
+            {Rest4, #packet_records:varint{varint = NAdd}}      = decode_varint(Rest3),
             {Rest5, ComponentsToAdd}    = decode_hashed_slot_add_components(Rest4, NAdd, []),
-            {Rest6, #varint{varint = NRemove}}   = decode_varint(Rest5),
+            {Rest6, #packet_records:varint{varint = NRemove}}   = decode_varint(Rest5),
             {Rest7, ComponentsToRemove} = decode_slot_remove_components(Rest6, NRemove, []),
-            {Rest7, #hashed_slot{item_count = ItemCount, itemID = ItemID, components_to_add = ComponentsToAdd, components_to_remove = ComponentsToRemove}}
+            {Rest7, #packet_records:hashed_slot{item_count = ItemCount, itemID = ItemID, components_to_add = ComponentsToAdd, components_to_remove = ComponentsToRemove}}
     end.
 
 decode_hashed_slot_add_components(Data, 0, Acc) ->
     {Data, lists:reverse(Acc)};
 decode_hashed_slot_add_components(Data, N, Acc) ->
-    {Rest1, #varint{varint = TypeId}} = decode_varint(Data),
+    {Rest1, #packet_records:varint{varint = TypeId}} = decode_varint(Data),
     <<Hash:32/signed-integer, Rest2/binary>> = Rest1,
     decode_hashed_slot_add_components(Rest2, N - 1, [{TypeId, Hash} | Acc]).
 
 decode_text_component(Data) when is_binary(Data) ->
     case decode_string(Data) of
-        {Rest, #string{string = Str}} ->
-            {Rest, #text_component{component_map = text_component:decode(Str)}};
+        {Rest, #packet_records:string{string = Str}} ->
+            {Rest, #packet_records:text_component{component_map = text_component:decode(Str)}};
         _ ->
-            {<<>>, #text_component{component_map = text_component:decode(Data)}}
+            {<<>>, #packet_records:text_component{component_map = text_component:decode(Data)}}
     end;
 decode_text_component(Data) ->
-    {<<>>, #text_component{component_map = text_component:decode(Data)}}.
+    {<<>>, #packet_records:text_component{component_map = text_component:decode(Data)}}.
 
 decode_json_text_component(Data) when is_binary(Data) ->
     case Data of
         <<${, _/binary>> ->
-            {<<>>, #json_text_component{json_component_map = try json:decode(Data) catch _:_ -> Data end}};
+            {<<>>, #packet_records:json_text_component{json_component_map = try json:decode(Data) catch _:_ -> Data end}};
         <<$[, _/binary>> ->
-            {<<>>, #json_text_component{json_component_map = try json:decode(Data) catch _:_ -> Data end}};
+            {<<>>, #packet_records:json_text_component{json_component_map = try json:decode(Data) catch _:_ -> Data end}};
         <<$", _/binary>> ->
-            {<<>>, #json_text_component{json_component_map = try json:decode(Data) catch _:_ -> Data end}};
+            {<<>>, #packet_records:json_text_component{json_component_map = try json:decode(Data) catch _:_ -> Data end}};
         _ ->
-            {Rest, #string{string = Str}} = decode_string(Data),
+            {Rest, #packet_records:string{string = Str}} = decode_string(Data),
             Bin = list_to_binary(Str),
             Decoded = try json:decode(Bin) catch _:_ -> Bin end,
-            {Rest, #json_text_component{json_component_map = Decoded}}
+            {Rest, #packet_records:json_text_component{json_component_map = Decoded}}
     end;
 decode_json_text_component(Data) ->
-    {<<>>, #json_text_component{json_component_map = Data}}.
+    {<<>>, #packet_records:json_text_component{json_component_map = Data}}.
 
 decode_id_set(Data) ->
     case decode_varint(Data) of
         {error, Reason} ->
             {error, Reason};
-        {Rest, #varint{varint = 0}} ->
-            {Rest2, #string{string = Tag}} = decode_string(Rest),
-            {Rest2, #id_set{id_set = Tag}};
-        {Rest, #varint{varint = Val}} when is_integer(Val), Val > 0 ->
+        {Rest, #packet_records:varint{varint = 0}} ->
+            {Rest2, #packet_records:string{string = Tag}} = decode_string(Rest),
+            {Rest2, #packet_records:id_set{id_set = Tag}};
+        {Rest, #packet_records:varint{varint = Val}} when is_integer(Val), Val > 0 ->
             {Rest2, List} = decode_varint_list(Rest, Val - 1, []),
-            {Rest2, #id_set{id_set = List}}
+            {Rest2, #packet_records:id_set{id_set = List}}
     end.
 
 decode_varint_list(Data, 0, Acc) ->
@@ -586,22 +585,22 @@ decode_varint_list(Data, Count, Acc) ->
     case decode_varint(Data) of
         {error, Reason} ->
             {error, Reason};
-        {Rest, #varint{varint = VarInt}} ->
+        {Rest, #packet_records:varint{varint = VarInt}} ->
             decode_varint_list(Rest, Count - 1, [VarInt | Acc])
     end.
 
 decode_sound_event(Data) ->
-    {Data2, #string{string = String}} = decode_string(Data),
-    {Data3, #bool{bool = Bool}} = decode_bool(Data2),
+    {Data2, #packet_records:string{string = String}} = decode_string(Data),
+    {Data3, #packet_records:bool{bool = Bool}} = decode_bool(Data2),
     case Bool of
         true -> 
-            {Data4, #float{float = Float}} = decode_float(Data3),
-            {Data4, #sound_event{sound_name = String, has_fixed_value = Bool, fixed_range = Float}};
-        false -> {Data3, #sound_event{sound_name = String, has_fixed_value = Bool, fixed_range = undefined}}
+            {Data4, #packet_records:float{float = Float}} = decode_float(Data3),
+            {Data4, #packet_records:sound_event{sound_name = String, has_fixed_value = Bool, fixed_range = Float}};
+        false -> {Data3, #packet_records:sound_event{sound_name = String, has_fixed_value = Bool, fixed_range = undefined}}
     end.
 
 decode_teleport_flags(Data) when is_binary(Data) ->
-    {Rest, #int{int = Int}} = decode_int(Data),
+    {Rest, #packet_records:int{int = Int}} = decode_int(Data),
     decode_teleport_flags_int(Rest, Int);
 decode_teleport_flags(Int) when is_integer(Int) ->
     decode_teleport_flags_int(<<>>, Int).
@@ -618,10 +617,10 @@ decode_teleport_flags_int(Rest, Int) ->
         relative_velocity_z => (Int band 16#0080) =/= 0,
         rotate_velocity => (Int band 16#0100) =/= 0
     },
-    {Rest, #teleport_flags{flagsmap = FlagsMap}}.
+    {Rest, #packet_records:teleport_flags{flagsmap = FlagsMap}}.
 
 decode_recipe_display(Data) ->
-    {Data2, #varint{varint = Type}} = decode_varint(Data),
+    {Data2, #packet_records:varint{varint = Type}} = decode_varint(Data),
     case Type of
         0 -> decode_crafting_shapeless(Data2);
         1 -> decode_crafting_shaped(Data2);
@@ -631,21 +630,21 @@ decode_recipe_display(Data) ->
     end.
 
 decode_crafting_shapeless(Data) ->
-    {Data2, #varint{varint = Count}} = decode_varint(Data),
-    {Data3, #array{array = Ingredients}} = decode_array(Data2, Count, slot_display),
+    {Data2, #packet_records:varint{varint = Count}} = decode_varint(Data),
+    {Data3, #packet_records:array{array = Ingredients}} = decode_array(Data2, Count, slot_display),
     {Data4, Result} = decode_slot_display(Data3),
     {Data5, CraftingStation} = decode_slot_display(Data4),
-    {Data5, #crafting_shapeless{type = 'minecraft:crafting_shapeless', ingredients_count = Count,
+    {Data5, #packet_records:crafting_shapeless{type = 'minecraft:crafting_shapeless', ingredients_count = Count,
         ingredients = Ingredients, result = Result, crafting_station = CraftingStation}}.
 
 decode_crafting_shaped(Data) ->
-    {Data2, #varint{varint = Width}} = decode_varint(Data),
-    {Data3, #varint{varint = Height}} = decode_varint(Data2),
-    {Data4, #varint{varint = Count}} = decode_varint(Data3),
-    {Data5, #array{array = Ingredients}} = decode_array(Data4, Count, slot_display),
+    {Data2, #packet_records:varint{varint = Width}} = decode_varint(Data),
+    {Data3, #packet_records:varint{varint = Height}} = decode_varint(Data2),
+    {Data4, #packet_records:varint{varint = Count}} = decode_varint(Data3),
+    {Data5, #packet_records:array{array = Ingredients}} = decode_array(Data4, Count, slot_display),
     {Data6, Result} = decode_slot_display(Data5),
     {Data7, CraftingStation} = decode_slot_display(Data6),
-    {Data7, #crafting_shaped{type = 'minecraft:crafting_shaped', width = Width, height = Height,
+    {Data7, #packet_records:crafting_shaped{type = 'minecraft:crafting_shaped', width = Width, height = Height,
         ingredients_count = Count, ingredients = Ingredients, result = Result, crafting_station = CraftingStation}}.
 
 decode_furnace(Data) ->
@@ -653,16 +652,16 @@ decode_furnace(Data) ->
     {Data3, Fuel} = decode_slot_display(Data2),
     {Data4, Result} = decode_slot_display(Data3),
     {Data5, CraftingStation} = decode_slot_display(Data4),
-    {Data6, #varint{varint = CookingTime}} = decode_varint(Data5),
-    {Data7, #float{float = Experience}} = decode_float(Data6),
-    {Data7, #furnace{type = 'minecraft:furnace', ingredient = Ingredient, fuel = Fuel, result = Result,
+    {Data6, #packet_records:varint{varint = CookingTime}} = decode_varint(Data5),
+    {Data7, #packet_records:float{float = Experience}} = decode_float(Data6),
+    {Data7, #packet_records:furnace{type = 'minecraft:furnace', ingredient = Ingredient, fuel = Fuel, result = Result,
         crafting_station = CraftingStation, cooking_time = CookingTime, experience = Experience}}.
 
 decode_stonecutter(Data) ->
     {Data2, Ingredient} = decode_slot_display(Data),
     {Data3, Result} = decode_slot_display(Data2),
     {Data4, CraftingStation} = decode_slot_display(Data3),
-    {Data4, #stonecutter{type = 'minecraft:stonecutter', ingredient = Ingredient, result = Result,
+    {Data4, #packet_records:stonecutter{type = 'minecraft:stonecutter', ingredient = Ingredient, result = Result,
         crafting_station = CraftingStation}}.
 
 decode_smithing(Data) ->
@@ -671,14 +670,14 @@ decode_smithing(Data) ->
     {Data4, Addition} = decode_slot_display(Data3),
     {Data5, Result} = decode_slot_display(Data4),
     {Data6, CraftingStation} = decode_slot_display(Data5),
-    {Data6, #smithing{type = 'minecraft:smithing', template = Template, base = Base, addition = Addition,
+    {Data6, #packet_records:smithing{type = 'minecraft:smithing', template = Template, base = Base, addition = Addition,
         result = Result, crafting_station = CraftingStation}}.
 
 decode_slot_display(Data) ->
-    {Data2, #varint{varint = Type}} = decode_varint(Data),
+    {Data2, #packet_records:varint{varint = Type}} = decode_varint(Data),
     case Type of
-        0 -> {Data2, #empty{type = 'minecraft:empty'}};
-        1 -> {Data2, #any_fuel{type = 'minecraft:any_fuel'}};
+        0 -> {Data2, #packet_records:empty{type = 'minecraft:empty'}};
+        1 -> {Data2, #packet_records:any_fuel{type = 'minecraft:any_fuel'}};
         2 -> decode_with_any_potion(Data2);
         3 -> decode_only_with_component(Data2);
         4 -> decode_item(Data2);
@@ -692,63 +691,63 @@ decode_slot_display(Data) ->
 
 decode_with_any_potion(Data) ->
     {Data2, Base} = decode_slot_display(Data),
-    {Data2, #with_any_potion{type = 'minecraft:with_any_potion', base = Base}}.
+    {Data2, #packet_records:with_any_potion{type = 'minecraft:with_any_potion', base = Base}}.
 
 decode_only_with_component(Data) ->
     {Data2, Base} = decode_slot_display(Data),
-    {Data3, #varint{varint = Component_Type_ID}} = decode_varint(Data2),
-    {Data3, #only_with_component{type = 'minecraft:only_with_component', base = Base, component_type_id = Component_Type_ID}}.
+    {Data3, #packet_records:varint{varint = Component_Type_ID}} = decode_varint(Data2),
+    {Data3, #packet_records:only_with_component{type = 'minecraft:only_with_component', base = Base, component_type_id = Component_Type_ID}}.
 
 decode_item(Data) ->
-    {Data2, #varint{varint = ItemType}} = decode_varint(Data),
-    {Data2, #item{type = 'minecraft:item', item_type = ItemType}}.
+    {Data2, #packet_records:varint{varint = ItemType}} = decode_varint(Data),
+    {Data2, #packet_records:item{type = 'minecraft:item', item_type = ItemType}}.
 
 decode_item_stack(Data) ->
     {Data2, ItemStack} = decode_slot(Data),
-    {Data2, #item_stack{type = 'minecraft:item_stack', item_stack = ItemStack}}.
+    {Data2, #packet_records:item_stack{type = 'minecraft:item_stack', item_stack = ItemStack}}.
 
 decode_tag(Data) ->
-    {Data2, #string{string = Tag}} = decode_string(Data),
-    {Data2, #tag{type = 'minecraft:tag', tag = Tag}}.
+    {Data2, #packet_records:string{string = Tag}} = decode_string(Data),
+    {Data2, #packet_records:tag{type = 'minecraft:tag', tag = Tag}}.
 
 decode_dyed(Data) ->
     {Data2, Dye} = decode_slot_display(Data),
     {Data3, Target} = decode_slot_display(Data2),
-    {Data3, #dyed{type = 'minecraft:dyed', dye = Dye, target = Target}}.
+    {Data3, #packet_records:dyed{type = 'minecraft:dyed', dye = Dye, target = Target}}.
 
 decode_smithing_trim(Data) ->
     {Data2, Base} = decode_slot_display(Data),
     {Data3, Material} = decode_slot_display(Data2),
-    {Data4, #varint{varint = Pattern}} = decode_varint(Data3),
-    {Data4, #smithing_trim{type='minecraft:smithing_trim', base = Base, material = Material, pattern = Pattern}}.
+    {Data4, #packet_records:varint{varint = Pattern}} = decode_varint(Data3),
+    {Data4, #packet_records:smithing_trim{type='minecraft:smithing_trim', base = Base, material = Material, pattern = Pattern}}.
 
 decode_with_remainder(Data) ->
     {Data2, Ingredient} = decode_slot_display(Data),
     {Data3, Remainder} = decode_slot_display(Data2),
-    {Data3, #with_remainder{type='minecraft:with_remainder', ingredient = Ingredient, remainder = Remainder}}.
+    {Data3, #packet_records:with_remainder{type='minecraft:with_remainder', ingredient = Ingredient, remainder = Remainder}}.
 
 decode_composite(Data) ->
-    {Data2, #varint{varint = Option_Count}} = decode_varint(Data),
-    {Data3, #array{array = Options}} = decode_array(Data2, Option_Count, slot_display),
-    {Data3, #composite{type = 'minecraft:composite', options_count = Option_Count, options = Options}}.
+    {Data2, #packet_records:varint{varint = Option_Count}} = decode_varint(Data),
+    {Data3, #packet_records:array{array = Options}} = decode_array(Data2, Option_Count, slot_display),
+    {Data3, #packet_records:composite{type = 'minecraft:composite', options_count = Option_Count, options = Options}}.
 
 decode_either_x_or_y(Data, TypeX, TypeY) ->
-    {Data2, #bool{bool = Bool}} = decode_bool(Data),
+    {Data2, #packet_records:bool{bool = Bool}} = decode_bool(Data),
     case Bool of
         true ->
             {Data3, ValX} = decode_type(Data2, TypeX),
-            {Data3, #either_x_or_y{x = ValX, y = undefined}};
+            {Data3, #packet_records:either_x_or_y{x = ValX, y = undefined}};
         false ->
             {Data3, ValY} = decode_type(Data2, TypeY),
-            {Data3, #either_x_or_y{x = undefined, y = ValY}}
+            {Data3, #packet_records:either_x_or_y{x = undefined, y = ValY}}
     end.
 
 decode_game_profile(Data) ->
-    {Data2, #uuid{uuid = UUID}} = decode_uuid(Data),
-    {Data3, #string{string = Username}} = decode_string(Data2),
-    {Data4, #varint{varint = Len}} = decode_varint(Data3),
+    {Data2, #packet_records:uuid{uuid = UUID}} = decode_uuid(Data),
+    {Data3, #packet_records:string{string = Username}} = decode_string(Data2),
+    {Data4, #packet_records:varint{varint = Len}} = decode_varint(Data3),
     {Data5, Properties} = decode_properties(Data4, Len),
-    {Data5, #game_profile{uuid = UUID, username = Username, properties = Properties}}.
+    {Data5, #packet_records:game_profile{uuid = UUID, username = Username, properties = Properties}}.
 
 decode_properties(Data, Count) ->
     decode_properties_loop(Data, Count, []).
@@ -756,26 +755,26 @@ decode_properties(Data, Count) ->
 decode_properties_loop(Data, 0, Acc) ->
     {Data, lists:reverse(Acc)};
 decode_properties_loop(Data, Count, Acc) ->
-    {Data2, #string{string = Name}} = decode_string(Data),
-    {Data3, #string{string = Value}} = decode_string(Data2),
+    {Data2, #packet_records:string{string = Name}} = decode_string(Data),
+    {Data3, #packet_records:string{string = Value}} = decode_string(Data2),
     {Data4, Signature} = decode_prefixed_optional(Data3, string),
     decode_properties_loop(Data4, Count - 1, [{Name, Value, Signature} | Acc]).
 
 decode_resolvable_profile(Data, BodyOption, CapeOption, ElytraOption, ModelOption) ->
-    {Data2, #varint{varint = ProfileKind}} = decode_varint(Data),
+    {Data2, #packet_records:varint{varint = ProfileKind}} = decode_varint(Data),
     {Data3, Profile} = unpack_resolvable_profile(Data2, ProfileKind),
     {Data4, Body} = decode_optional(Data3, identifier, BodyOption),
     {Data5, Cape} = decode_optional(Data4, identifier, CapeOption),
     {Data6, Elytra} = decode_optional(Data5, identifier, ElytraOption),
     {Data7, Model} = decode_optional(Data6, varint, ModelOption),
-    {Data7, #resolvable_profile{profile_kind = ProfileKind, profile = Profile, body = Body, cape = Cape, elytra = Elytra, model = Model}}.
+    {Data7, #packet_records:resolvable_profile{profile_kind = ProfileKind, profile = Profile, body = Body, cape = Cape, elytra = Elytra, model = Model}}.
 
 unpack_resolvable_profile(Data, Profile_Kind) ->
     case Profile_Kind of
         0 ->
             {Data2, Username} = decode_prefixed_optional(Data, string),
             {Data3, UUID} = decode_prefixed_optional(Data2, uuid),
-            {Data4, #varint{varint = Len}} = decode_varint(Data3),
+            {Data4, #packet_records:varint{varint = Len}} = decode_varint(Data3),
             {Data5, Properties} = decode_properties(Data4, Len),
             {Data5, {Username, UUID, Properties}};
         1 ->
@@ -791,11 +790,11 @@ decode_debug_subscription_event(Data) ->
     {Data2, EnumRec} = decode_enum(Data),
     Type = extract_value(EnumRec),
     {Data3, SubData} = debug_subscription_data(Data2, Type),
-    {Data3, #debug_subscription_event{debug_subscription_type = Type, data = SubData}}.
+    {Data3, #packet_records:debug_subscription_event{debug_subscription_type = Type, data = SubData}}.
 
 debug_subscription_data(Data, Type) ->
     case Type of
-        0 -> {Data, #dedicated_server_tick_time{type = dedicated_server_tick_time}};
+        0 -> {Data, #packet_records:dedicated_server_tick_time{type = dedicated_server_tick_time}};
         1 -> bee(Data);
         2 -> villager_brain(Data);
         3 -> breeze(Data);
@@ -805,7 +804,7 @@ debug_subscription_data(Data, Type) ->
         7 -> bee_hive(Data);
         8 -> poi(Data);
         9 -> redstone_wire_orientation(Data);
-        10 -> {Data, #village_section{type = village_section}};
+        10 -> {Data, #packet_records:village_section{type = village_section}};
         11 -> raid(Data);
         12 -> structure(Data);
         13 -> game_event_listener(Data);
@@ -816,27 +815,27 @@ debug_subscription_data(Data, Type) ->
 bee(Data) ->
     {Data2, HivePosition} = decode_prefixed_optional(Data, position),
     {Data3, FlowerPosition} = decode_prefixed_optional(Data2, position),
-    {Data4, #varint{varint = TravelTicks}} = decode_varint(Data3),
-    {Data5, #prefixed_array{prefixed_array = BlacklistedHives}} = decode_prefixed_array(Data4, position),
-    {Data5, #bee{type = bee, hive_position = HivePosition, flower_position = FlowerPosition,
+    {Data4, #packet_records:varint{varint = TravelTicks}} = decode_varint(Data3),
+    {Data5, #packet_records:prefixed_array{prefixed_array = BlacklistedHives}} = decode_prefixed_array(Data4, position),
+    {Data5, #packet_records:bee{type = bee, hive_position = HivePosition, flower_position = FlowerPosition,
         travel_ticks = TravelTicks, blacklisted_hives = BlacklistedHives}}.
 
 villager_brain(Data) ->
-    {Data2, #string{string = Name}} = decode_string(Data),
-    {Data3, #string{string = Profession}} = decode_string(Data2),
-    {Data4, #int{int = XP}} = decode_int(Data3),
-    {Data5, #float{float = Health}} = decode_float(Data4),
-    {Data6, #float{float = MaxHealth}} = decode_float(Data5),
-    {Data7, #string{string = Inventory}} = decode_string(Data6),
-    {Data8, #bool{bool = WantsGolem}} = decode_bool(Data7),
-    {Data9, #int{int = AngerLevel}} = decode_int(Data8),
-    {Data10, #prefixed_array{prefixed_array = Activities}} = decode_prefixed_array(Data9, string),
-    {Data11, #prefixed_array{prefixed_array = Behaviors}} = decode_prefixed_array(Data10, string),
-    {Data12, #prefixed_array{prefixed_array = Memories}} = decode_prefixed_array(Data11, string),
-    {Data13, #prefixed_array{prefixed_array = Gossips}} = decode_prefixed_array(Data12, string),
-    {Data14, #prefixed_array{prefixed_array = POIs}} = decode_prefixed_array(Data13, position),
-    {Data15, #prefixed_array{prefixed_array = PotentialPOIs}} = decode_prefixed_array(Data14, position),
-    {Data15, #villager_brain{type = villager_brain, name = Name, profession = Profession,
+    {Data2, #packet_records:string{string = Name}} = decode_string(Data),
+    {Data3, #packet_records:string{string = Profession}} = decode_string(Data2),
+    {Data4, #packet_records:int{int = XP}} = decode_int(Data3),
+    {Data5, #packet_records:float{float = Health}} = decode_float(Data4),
+    {Data6, #packet_records:float{float = MaxHealth}} = decode_float(Data5),
+    {Data7, #packet_records:string{string = Inventory}} = decode_string(Data6),
+    {Data8, #packet_records:bool{bool = WantsGolem}} = decode_bool(Data7),
+    {Data9, #packet_records:int{int = AngerLevel}} = decode_int(Data8),
+    {Data10, #packet_records:prefixed_array{prefixed_array = Activities}} = decode_prefixed_array(Data9, string),
+    {Data11, #packet_records:prefixed_array{prefixed_array = Behaviors}} = decode_prefixed_array(Data10, string),
+    {Data12, #packet_records:prefixed_array{prefixed_array = Memories}} = decode_prefixed_array(Data11, string),
+    {Data13, #packet_records:prefixed_array{prefixed_array = Gossips}} = decode_prefixed_array(Data12, string),
+    {Data14, #packet_records:prefixed_array{prefixed_array = POIs}} = decode_prefixed_array(Data13, position),
+    {Data15, #packet_records:prefixed_array{prefixed_array = PotentialPOIs}} = decode_prefixed_array(Data14, position),
+    {Data15, #packet_records:villager_brain{type = villager_brain, name = Name, profession = Profession,
         xp = XP, health = Health, max_health = MaxHealth, inventory = Inventory,
         wants_golem = WantsGolem, anger_level = AngerLevel, activities = Activities,
         behaviors = Behaviors, memories = Memories, gossips = Gossips, pois = POIs,
@@ -845,116 +844,116 @@ villager_brain(Data) ->
 breeze(Data) ->
     {Data2, AttackTarget} = decode_prefixed_optional(Data, varint),
     {Data3, JumpTarget} = decode_prefixed_optional(Data2, position),
-    {Data3, #breeze{type = breeze, attack_target = AttackTarget, jump_target = JumpTarget}}.
+    {Data3, #packet_records:breeze{type = breeze, attack_target = AttackTarget, jump_target = JumpTarget}}.
 
 goal_selector(Data) ->
-    {Data2, #varint{varint = Priority}} = decode_varint(Data),
-    {Data3, #bool{bool = IsRunning}} = decode_bool(Data2),
-    {Data4, #string{string = Name}} = decode_string(Data3),
-    {Data4, #goal_selector{type = goal_selector, priority = Priority, is_running = IsRunning, name = Name}}.
+    {Data2, #packet_records:varint{varint = Priority}} = decode_varint(Data),
+    {Data3, #packet_records:bool{bool = IsRunning}} = decode_bool(Data2),
+    {Data4, #packet_records:string{string = Name}} = decode_string(Data3),
+    {Data4, #packet_records:goal_selector{type = goal_selector, priority = Priority, is_running = IsRunning, name = Name}}.
 
 entity_path(Data) ->
-    {Data2, #bool{bool = Reached}} = decode_bool(Data),
-    {Data3, #int{int = NextBlockIndex}} = decode_int(Data2),
+    {Data2, #packet_records:bool{bool = Reached}} = decode_bool(Data),
+    {Data3, #packet_records:int{int = NextBlockIndex}} = decode_int(Data2),
     {Data4, BlockPosition} = decode_position(Data3),
-    {Data5, #prefixed_array{prefixed_array = Nodes}} = decode_prefixed_array(Data4, debug_path_node),
-    {Data6, #prefixed_array{prefixed_array = TargetNodes}} = decode_prefixed_array(Data5, debug_path_node),
-    {Data7, #prefixed_array{prefixed_array = OpenSet}} = decode_prefixed_array(Data6, debug_path_node),
-    {Data8, #prefixed_array{prefixed_array = ClosedSet}} = decode_prefixed_array(Data7, debug_path_node),
-    {Data9, #float{float = MaxNodeDistance}} = decode_float(Data8),
-    {Data9, #entity_path{type = entity_path, reached = Reached, next_block_index = NextBlockIndex,
+    {Data5, #packet_records:prefixed_array{prefixed_array = Nodes}} = decode_prefixed_array(Data4, debug_path_node),
+    {Data6, #packet_records:prefixed_array{prefixed_array = TargetNodes}} = decode_prefixed_array(Data5, debug_path_node),
+    {Data7, #packet_records:prefixed_array{prefixed_array = OpenSet}} = decode_prefixed_array(Data6, debug_path_node),
+    {Data8, #packet_records:prefixed_array{prefixed_array = ClosedSet}} = decode_prefixed_array(Data7, debug_path_node),
+    {Data9, #packet_records:float{float = MaxNodeDistance}} = decode_float(Data8),
+    {Data9, #packet_records:entity_path{type = entity_path, reached = Reached, next_block_index = NextBlockIndex,
         block_position = BlockPosition, nodes = Nodes, target_nodes = TargetNodes,
         open_set = OpenSet, closed_set = ClosedSet, max_node_distance = MaxNodeDistance}}.
 
 decode_debug_path_node(Data) ->
-    {Data2, #int{int = X}} = decode_int(Data),
-    {Data3, #int{int = Y}} = decode_int(Data2),
-    {Data4, #int{int = Z}} = decode_int(Data3),
-    {Data5, #float{float = WalkCost}} = decode_float(Data4),
-    {Data6, #float{float = Penalty}} = decode_float(Data5),
-    {Data7, #bool{bool = Open}} = decode_bool(Data6),
-    {Data8, #varint{varint = Type}} = decode_varint(Data7),
-    {Data9, #int{int = HeapIndex}} = decode_int(Data8),
-    {Data9, #debug_path_node{x = X, y = Y, z = Z, walk_cost = WalkCost, penalty = Penalty, open = Open, type = Type, heap_index = HeapIndex}}.
+    {Data2, #packet_records:int{int = X}} = decode_int(Data),
+    {Data3, #packet_records:int{int = Y}} = decode_int(Data2),
+    {Data4, #packet_records:int{int = Z}} = decode_int(Data3),
+    {Data5, #packet_records:float{float = WalkCost}} = decode_float(Data4),
+    {Data6, #packet_records:float{float = Penalty}} = decode_float(Data5),
+    {Data7, #packet_records:bool{bool = Open}} = decode_bool(Data6),
+    {Data8, #packet_records:varint{varint = Type}} = decode_varint(Data7),
+    {Data9, #packet_records:int{int = HeapIndex}} = decode_int(Data8),
+    {Data9, #packet_records:debug_path_node{x = X, y = Y, z = Z, walk_cost = WalkCost, penalty = Penalty, open = Open, type = Type, heap_index = HeapIndex}}.
 
 entity_block_intersection(Data) ->
     {Data2, EnumRec} = decode_enum(Data),
     ID = extract_value(EnumRec),
-    {Data2, #entity_block_intersection{type = entity_block_intersection, id = ID}}.
+    {Data2, #packet_records:entity_block_intersection{type = entity_block_intersection, id = ID}}.
 
 bee_hive(Data) ->
     {Data2, EnumRec} = decode_enum(Data),
     HiveType = extract_value(EnumRec),
-    {Data3, #varint{varint = OccupantCount}} = decode_varint(Data2),
-    {Data4, #varint{varint = HoneyLevel}} = decode_varint(Data3),
-    {Data5, #bool{bool = Sedated}} = decode_bool(Data4),
-    {Data5, #bee_hive{type = bee_hive, hive_type = HiveType, occupant_count = OccupantCount,
+    {Data3, #packet_records:varint{varint = OccupantCount}} = decode_varint(Data2),
+    {Data4, #packet_records:varint{varint = HoneyLevel}} = decode_varint(Data3),
+    {Data5, #packet_records:bool{bool = Sedated}} = decode_bool(Data4),
+    {Data5, #packet_records:bee_hive{type = bee_hive, hive_type = HiveType, occupant_count = OccupantCount,
         honey_level = HoneyLevel, sedated = Sedated}}.
 
 poi(Data) ->
     {Data2, Position} = decode_position(Data),
     {Data3, EnumRec} = decode_enum(Data2),
     POIType = extract_value(EnumRec),
-    {Data4, #varint{varint = FreeTicketCount}} = decode_varint(Data3),
-    {Data4, #poi{type = poi, position = Position, poi_type = POIType, free_ticket_count = FreeTicketCount}}.
+    {Data4, #packet_records:varint{varint = FreeTicketCount}} = decode_varint(Data3),
+    {Data4, #packet_records:poi{type = poi, position = Position, poi_type = POIType, free_ticket_count = FreeTicketCount}}.
 
 redstone_wire_orientation(Data) ->
-    {Data2, #varint{varint = ID}} = decode_varint(Data),
-    {Data2, #redstone_wire_orientation{type = redstone_wire_orientation, id = ID}}.
+    {Data2, #packet_records:varint{varint = ID}} = decode_varint(Data),
+    {Data2, #packet_records:redstone_wire_orientation{type = redstone_wire_orientation, id = ID}}.
 
 raid(Data) ->
-    {Data2, #prefixed_array{prefixed_array = Positions}} = decode_prefixed_array(Data, position),
-    {Data2, #raid{type = raid, positions = Positions}}.
+    {Data2, #packet_records:prefixed_array{prefixed_array = Positions}} = decode_prefixed_array(Data, position),
+    {Data2, #packet_records:raid{type = raid, positions = Positions}}.
 
 structure(Data) ->
-    {Data2, #prefixed_array{prefixed_array = Structures}} = decode_prefixed_array(Data, debug_structure_info),
-    {Data2, #structure{type = structure, structures = Structures}}.
+    {Data2, #packet_records:prefixed_array{prefixed_array = Structures}} = decode_prefixed_array(Data, debug_structure_info),
+    {Data2, #packet_records:structure{type = structure, structures = Structures}}.
 
 decode_debug_structure_info(Data) ->
-    {Data2, #int{int = MinX}} = decode_int(Data),
-    {Data3, #int{int = MinY}} = decode_int(Data2),
-    {Data4, #int{int = MinZ}} = decode_int(Data3),
-    {Data5, #int{int = MaxX}} = decode_int(Data4),
-    {Data6, #int{int = MaxY}} = decode_int(Data5),
-    {Data7, #int{int = MaxZ}} = decode_int(Data6),
-    {Data8, #prefixed_array{prefixed_array = Pieces}} = decode_prefixed_array(Data7, debug_structure_piece),
-    {Data8, #debug_structure_info{min_x = MinX, min_y = MinY, min_z = MinZ, max_x = MaxX, max_y = MaxY, max_z = MaxZ, pieces = Pieces}}.
+    {Data2, #packet_records:int{int = MinX}} = decode_int(Data),
+    {Data3, #packet_records:int{int = MinY}} = decode_int(Data2),
+    {Data4, #packet_records:int{int = MinZ}} = decode_int(Data3),
+    {Data5, #packet_records:int{int = MaxX}} = decode_int(Data4),
+    {Data6, #packet_records:int{int = MaxY}} = decode_int(Data5),
+    {Data7, #packet_records:int{int = MaxZ}} = decode_int(Data6),
+    {Data8, #packet_records:prefixed_array{prefixed_array = Pieces}} = decode_prefixed_array(Data7, debug_structure_piece),
+    {Data8, #packet_records:debug_structure_info{min_x = MinX, min_y = MinY, min_z = MinZ, max_x = MaxX, max_y = MaxY, max_z = MaxZ, pieces = Pieces}}.
 
 decode_debug_structure_piece(Data) ->
-    {Data2, #int{int = MinX}} = decode_int(Data),
-    {Data3, #int{int = MinY}} = decode_int(Data2),
-    {Data4, #int{int = MinZ}} = decode_int(Data3),
-    {Data5, #int{int = MaxX}} = decode_int(Data4),
-    {Data6, #int{int = MaxY}} = decode_int(Data5),
-    {Data7, #int{int = MaxZ}} = decode_int(Data6),
-    {Data8, #bool{bool = IsStart}} = decode_bool(Data7),
-    {Data8, #debug_structure_piece{min_x = MinX, min_y = MinY, min_z = MinZ, max_x = MaxX, max_y = MaxY, max_z = MaxZ, is_start = IsStart}}.
+    {Data2, #packet_records:int{int = MinX}} = decode_int(Data),
+    {Data3, #packet_records:int{int = MinY}} = decode_int(Data2),
+    {Data4, #packet_records:int{int = MinZ}} = decode_int(Data3),
+    {Data5, #packet_records:int{int = MaxX}} = decode_int(Data4),
+    {Data6, #packet_records:int{int = MaxY}} = decode_int(Data5),
+    {Data7, #packet_records:int{int = MaxZ}} = decode_int(Data6),
+    {Data8, #packet_records:bool{bool = IsStart}} = decode_bool(Data7),
+    {Data8, #packet_records:debug_structure_piece{min_x = MinX, min_y = MinY, min_z = MinZ, max_x = MaxX, max_y = MaxY, max_z = MaxZ, is_start = IsStart}}.
 
 game_event_listener(Data) ->
-    {Data2, #varint{varint = ListenerRadius}} = decode_varint(Data),
-    {Data2, #game_event_listener{type = game_event_listener, listener_radius = ListenerRadius}}.
+    {Data2, #packet_records:varint{varint = ListenerRadius}} = decode_varint(Data),
+    {Data2, #packet_records:game_event_listener{type = game_event_listener, listener_radius = ListenerRadius}}.
 
 neighbor_update(Data) ->
     {Data2, Position} = decode_position(Data),
-    {Data2, #neighbor_update{type = neighbor_update, position = Position}}.
+    {Data2, #packet_records:neighbor_update{type = neighbor_update, position = Position}}.
 
 game_event(Data) ->
     {Data2, EnumRec} = decode_enum(Data),
     Event = extract_value(EnumRec),
-    {Data3, #double{double = X}} = decode_double(Data2),
-    {Data4, #double{double = Y}} = decode_double(Data3),
-    {Data5, #double{double = Z}} = decode_double(Data4),
-    {Data5, #game_event{type = game_event, event = Event, x = X, y = Y, z = Z}}.
+    {Data3, #packet_records:double{double = X}} = decode_double(Data2),
+    {Data4, #packet_records:double{double = Y}} = decode_double(Data3),
+    {Data5, #packet_records:double{double = Z}} = decode_double(Data4),
+    {Data5, #packet_records:game_event{type = game_event, event = Event, x = X, y = Y, z = Z}}.
 
 decode_lp_vec3(<<0:8, Rest/binary>>) ->
-    {Rest, #lp_vec3{x = 0.0, y = 0.0, z = 0.0}};
+    {Rest, #packet_records:lp_vec3{x = 0.0, y = 0.0, z = 0.0}};
 decode_lp_vec3(<<Byte1:8, Byte2:8, Bytes3To6:32/unsigned-integer-big, Rest0/binary>>) ->
     Packed = (Bytes3To6 bsl 16) bor (Byte2 bsl 8) bor Byte1,
     ScaleFactor0 = Byte1 band 3,
     Res = case (Byte1 band 4) =/= 0 of
         true ->
             case decode_varint(Rest0) of
-                {R, #varint{varint = VarIntVal}} ->
+                {R, #packet_records:varint{varint = VarIntVal}} ->
                     {ok, R, ScaleFactor0 bor (VarIntVal bsl 2)};
                 Error ->
                     Error
@@ -970,7 +969,7 @@ decode_lp_vec3(<<Byte1:8, Byte2:8, Bytes3To6:32/unsigned-integer-big, Rest0/bina
             X = unpack_lp_vec3(Packed bsr 3) * ScaleFactorD,
             Y = unpack_lp_vec3(Packed bsr 18) * ScaleFactorD,
             Z = unpack_lp_vec3(Packed bsr 33) * ScaleFactorD,
-            {Rest1, #lp_vec3{x = X, y = Y, z = Z}}
+            {Rest1, #packet_records:lp_vec3{x = X, y = Y, z = Z}}
     end;
 decode_lp_vec3(_) ->
     {error, "insufficient data"}.
@@ -984,7 +983,7 @@ decode_seen_advancements(Data) ->
     {Data2, Action} = decode_type(Data, {enum, varint}),
     IsTrue = extract_value(Action) =:= 0,
     {Data3, TabId} = decode_type(Data2, {optional, identifier, IsTrue}),
-    {Data3, #seen_advancements{type = seen_advancements, action = Action, tab_id = TabId}}.
+    {Data3, #packet_records:seen_advancements{type = seen_advancements, action = Action, tab_id = TabId}}.
         
 decode_boss_bar(Data) ->
     {Data2, UUIDRec} = decode_type(Data, uuid),
@@ -1002,37 +1001,37 @@ decode_boss_bar(Data) ->
             Division = extract_value(EnumRec2),
             {Data8, FlagsRec} = decode_type(Data7, ubyte),
             Flags = extract_value(FlagsRec),
-            {Data8, #boss_bar{type = boss_bar, uuid = UUID, action = 0, title = Title, health = Health, color = Color, division = Division, flags = Flags}};
+            {Data8, #packet_records:boss_bar{type = boss_bar, uuid = UUID, action = 0, title = Title, health = Health, color = Color, division = Division, flags = Flags}};
         1 ->
-            {Data3, #boss_bar{type = boss_bar, uuid = UUID, action = 1}};
+            {Data3, #packet_records:boss_bar{type = boss_bar, uuid = UUID, action = 1}};
         2 ->
             {Data4, HealthRec} = decode_type(Data3, float),
             Health = extract_value(HealthRec),
-            {Data4, #boss_bar{type = boss_bar, uuid = UUID, action = 2, health = Health}};
+            {Data4, #packet_records:boss_bar{type = boss_bar, uuid = UUID, action = 2, health = Health}};
         3 ->
             {Data4, Title} = decode_type(Data3, text_component),
-            {Data4, #boss_bar{type = boss_bar, uuid = UUID, action = 3, title = Title}};
+            {Data4, #packet_records:boss_bar{type = boss_bar, uuid = UUID, action = 3, title = Title}};
         4 ->
             {Data4, EnumRec} = decode_enum(Data3),
             Color = extract_value(EnumRec),
             {Data5, EnumRec2} = decode_enum(Data4),
             Division = extract_value(EnumRec2),
-            {Data5, #boss_bar{type = boss_bar, uuid = UUID, action = 4, color = Color, division = Division}};
+            {Data5, #packet_records:boss_bar{type = boss_bar, uuid = UUID, action = 4, color = Color, division = Division}};
         5 ->
             {Data4, FlagsRec} = decode_type(Data3, ubyte),
             Flags = extract_value(FlagsRec),
-            {Data4, #boss_bar{type = boss_bar, uuid = UUID, action = 5, flags = Flags}};
+            {Data4, #packet_records:boss_bar{type = boss_bar, uuid = UUID, action = 5, flags = Flags}};
         _ ->
             error({unknown_boss_bar_action, Action})
     end.
 
 
 decode_node(Data) ->
-    {Data2, #byte{byte = Flags}} = decode_byte(Data),
+    {Data2, #packet_records:byte{byte = Flags}} = decode_byte(Data),
     UnsignedFlags = Flags band 16#FF,
     NodeType = UnsignedFlags band 16#03,
-    {Data3, #varint{varint = ChildrenCount}} = decode_varint(Data2),
-    {Data4, #array{array = Children}} = decode_array(Data3, ChildrenCount, varint),
+    {Data3, #packet_records:varint{varint = ChildrenCount}} = decode_varint(Data2),
+    {Data4, #packet_records:array{array = Children}} = decode_array(Data3, ChildrenCount, varint),
     HasRedirect = (UnsignedFlags band 16#08) =/= 0,
     {Data5, RedirectNode} = decode_optional(Data4, varint, HasRedirect),
     HasName = (NodeType =:= 1) orelse (NodeType =:= 2),
@@ -1043,14 +1042,14 @@ decode_node(Data) ->
         true ->
             PID = extract_value(ParserID),
             {RestData, PropVal} = decode_parser_properties(Data7, PID),
-            {RestData, #optional{some = some, optional = PropVal}};
+            {RestData, #packet_records:optional{some = some, optional = PropVal}};
         false ->
-            {Data7, #optional{some = none, optional = none}}
+            {Data7, #packet_records:optional{some = none, optional = none}}
     end,
 
     HasSuggestions = (UnsignedFlags band 16#10) =/= 0,
     {Data9, SuggestionsType} = decode_optional(Data8, identifier, HasSuggestions),
-    {Data9, #node{
+    {Data9, #packet_records:node{
         flags = Flags,
         children_count = ChildrenCount,
         children = Children,
@@ -1062,47 +1061,47 @@ decode_node(Data) ->
     }}.
 
 decode_parser_properties(Data, 1) -> % brigadier:float
-    {Data2, #byte{byte = Flags}} = decode_byte(Data),
+    {Data2, #packet_records:byte{byte = Flags}} = decode_byte(Data),
     HasMin = (Flags band 16#01) =/= 0,
     {Data3, Min} = decode_optional(Data2, float, HasMin),
     HasMax = (Flags band 16#02) =/= 0,
     {Data4, Max} = decode_optional(Data3, float, HasMax),
     {Data4, {Flags, Min, Max}};
 decode_parser_properties(Data, 2) -> % brigadier:double
-    {Data2, #byte{byte = Flags}} = decode_byte(Data),
+    {Data2, #packet_records:byte{byte = Flags}} = decode_byte(Data),
     HasMin = (Flags band 16#01) =/= 0,
     {Data3, Min} = decode_optional(Data2, double, HasMin),
     HasMax = (Flags band 16#02) =/= 0,
     {Data4, Max} = decode_optional(Data3, double, HasMax),
     {Data4, {Flags, Min, Max}};
 decode_parser_properties(Data, 3) -> % brigadier:integer
-    {Data2, #byte{byte = Flags}} = decode_byte(Data),
+    {Data2, #packet_records:byte{byte = Flags}} = decode_byte(Data),
     HasMin = (Flags band 16#01) =/= 0,
     {Data3, Min} = decode_optional(Data2, int, HasMin),
     HasMax = (Flags band 16#02) =/= 0,
     {Data4, Max} = decode_optional(Data3, int, HasMax),
     {Data4, {Flags, Min, Max}};
 decode_parser_properties(Data, 4) -> % brigadier:long
-    {Data2, #byte{byte = Flags}} = decode_byte(Data),
+    {Data2, #packet_records:byte{byte = Flags}} = decode_byte(Data),
     HasMin = (Flags band 16#01) =/= 0,
     {Data3, Min} = decode_optional(Data2, long, HasMin),
     HasMax = (Flags band 16#02) =/= 0,
     {Data4, Max} = decode_optional(Data3, long, HasMax),
     {Data4, {Flags, Min, Max}};
 decode_parser_properties(Data, 5) -> % brigadier:string
-    {Data2, #varint{varint = Behavior}} = decode_varint(Data),
+    {Data2, #packet_records:varint{varint = Behavior}} = decode_varint(Data),
     {Data2, Behavior};
 decode_parser_properties(Data, 6) -> % minecraft:entity
-    {Data2, #byte{byte = Flags}} = decode_byte(Data),
+    {Data2, #packet_records:byte{byte = Flags}} = decode_byte(Data),
     {Data2, Flags};
 decode_parser_properties(Data, 23) -> % minecraft:time
-    {Data2, #int{int = Min}} = decode_int(Data),
+    {Data2, #packet_records:int{int = Min}} = decode_int(Data),
     {Data2, Min};
 decode_parser_properties(Data, PID) when PID >= 24, PID =< 27 -> % resource/tag
-    {Data2, #identifier{identifier = Registry}} = decode_identifier(Data),
+    {Data2, #packet_records:identifier{identifier = Registry}} = decode_identifier(Data),
     {Data2, Registry};
 decode_parser_properties(Data, 34) -> % minecraft:score_holder
-    {Data2, #byte{byte = Flags}} = decode_byte(Data),
+    {Data2, #packet_records:byte{byte = Flags}} = decode_byte(Data),
     {Data2, Flags};
 decode_parser_properties(Data, _PID) ->
     {Data, none}.
@@ -1112,13 +1111,13 @@ decode_delete_chat(Data) ->
     MsgIdVal = extract_value(MsgIdRec),
     IsTrue = (MsgIdVal =:= 0),
     {Data3, Signature} = decode_optional(Data2, {byte_array, 256}, IsTrue),
-    {Data3, #delete_chat{message_id = MsgIdRec, signature = Signature}}.
+    {Data3, #packet_records:delete_chat{message_id = MsgIdRec, signature = Signature}}.
 
 decode_chat_type(Data) ->
     {Data2, TranslationKey} = decode_type(Data, string),
     {Data3, Parameters} = decode_type(Data2, {prefixed_array, {enum, [sender, target, content]}}),
     {Data4, Style} = decode_type(Data3, nbt),
-    {Data4, #chat_type{translation_key = TranslationKey, parameters = Parameters, style = Style}}.
+    {Data4, #packet_records:chat_type{translation_key = TranslationKey, parameters = Parameters, style = Style}}.
 
 decode_player_info_update(Data) ->
     {Data2, ActionsRec} = decode_type(Data, ubyte),
@@ -1126,14 +1125,14 @@ decode_player_info_update(Data) ->
     {Data3, CountRec} = decode_type(Data2, varint),
     Count = extract_value(CountRec),
     {Data4, Players} = decode_player_info_entries(Data3, Count, Actions, []),
-    {Data4, #player_info_update{actions = ActionsRec, players = Players}}.
+    {Data4, #packet_records:player_info_update{actions = ActionsRec, players = Players}}.
 
 decode_player_info_entries(Data, 0, _Actions, Acc) ->
     {Data, lists:reverse(Acc)};
 decode_player_info_entries(Data, Count, Actions, Acc) ->
     {Data2, UUIDRec} = decode_type(Data, uuid),
     {Data3, PlayerActions} = decode_player_actions(Data2, Actions),
-    Entry = #player_info_entry{uuid = UUIDRec, actions = PlayerActions},
+    Entry = #packet_records:player_info_entry{uuid = UUIDRec, actions = PlayerActions},
     decode_player_info_entries(Data3, Count - 1, Actions, [Entry | Acc]).
 
 decode_player_actions(Data, Actions) ->
@@ -1193,15 +1192,15 @@ decode_action_update_list_order(Data) ->
 decode_set_equipment(Data) ->
     {Data2, EntityID} = decode_type(Data, varint),
     {Data3, Equipment} = decode_equipment_list(Data2, []),
-    {Data3, #set_equipment{entity_id = EntityID, equipment = Equipment}}.
+    {Data3, #packet_records:set_equipment{entity_id = EntityID, equipment = Equipment}}.
 
 decode_equipment_list(Data, Acc) ->
-    {Data2, #byte{byte = RawByte}} = decode_byte(Data),
+    {Data2, #packet_records:byte{byte = RawByte}} = decode_byte(Data),
     UByte = RawByte band 16#FF,
     HasNext = (UByte band 16#80) =/= 0,
     SlotEnumVal = UByte band 16#7F,
     {Data3, ItemSlot} = decode_type(Data2, slot),
-    Entry = {#enum{enum = SlotEnumVal}, ItemSlot},
+    Entry = {#packet_records:enum{enum = SlotEnumVal}, ItemSlot},
     NewAcc = [Entry | Acc],
     case HasNext of
         true ->
@@ -1217,7 +1216,7 @@ decode_set_objective(Data) ->
     Mode = extract_value(ModeRec),
     case Mode of
         1 ->
-            {Data3, #set_objective{
+            {Data3, #packet_records:set_objective{
                 objective_name = ObjectiveName,
                 mode = Mode,
                 objective_value = undefined,
@@ -1249,7 +1248,7 @@ decode_set_objective(Data) ->
                 false ->
                     {Data6, undefined}
             end,
-            {Data7, #set_objective{
+            {Data7, #packet_records:set_objective{
                 objective_name = ObjectiveName,
                 mode = Mode,
                 objective_value = ObjectiveValue,
@@ -1279,7 +1278,7 @@ decode_set_player_team(Data) ->
             {Data10, FriendlyFlagsRec} = decode_type(Data9, byte),
             FriendlyFlags = extract_value(FriendlyFlagsRec),
             {Data11, Entities} = decode_type(Data10, {prefixed_array, string}),
-            {Data11, #set_player_team{
+            {Data11, #packet_records:set_player_team{
                 team_name = TeamName,
                 method = Method,
                 team_display_name = TeamDisplayName,
@@ -1292,7 +1291,7 @@ decode_set_player_team(Data) ->
                 entities = Entities
             }};
         1 ->
-            {Data3, #set_player_team{
+            {Data3, #packet_records:set_player_team{
                 team_name = TeamName,
                 method = Method,
                 team_display_name = undefined,
@@ -1316,7 +1315,7 @@ decode_set_player_team(Data) ->
             TeamColor = extract_value(TeamColorRec),
             {Data10, FriendlyFlagsRec} = decode_type(Data9, byte),
             FriendlyFlags = extract_value(FriendlyFlagsRec),
-            {Data10, #set_player_team{
+            {Data10, #packet_records:set_player_team{
                 team_name = TeamName,
                 method = Method,
                 team_display_name = TeamDisplayName,
@@ -1330,7 +1329,7 @@ decode_set_player_team(Data) ->
             }};
         3 ->
             {Data4, Entities} = decode_type(Data3, {prefixed_array, string}),
-            {Data4, #set_player_team{
+            {Data4, #packet_records:set_player_team{
                 team_name = TeamName,
                 method = Method,
                 team_display_name = undefined,
@@ -1344,7 +1343,7 @@ decode_set_player_team(Data) ->
             }};
         4 ->
             {Data4, Entities} = decode_type(Data3, {prefixed_array, string}),
-            {Data4, #set_player_team{
+            {Data4, #packet_records:set_player_team{
                 team_name = TeamName,
                 method = Method,
                 team_display_name = undefined,
@@ -1365,12 +1364,12 @@ decode_waypoint_data(Data) ->
     WaypointType = extract_value(WaypointTypeRec),
     case WaypointType of
         0 ->
-            {Data2, #waypoint_data{waypoint_type = 0}};
+            {Data2, #packet_records:waypoint_data{waypoint_type = 0}};
         1 ->
             {Data3, XRec} = decode_type(Data2, varint),
             {Data4, YRec} = decode_type(Data3, varint),
             {Data5, ZRec} = decode_type(Data4, varint),
-            {Data5, #waypoint_data{
+            {Data5, #packet_records:waypoint_data{
                 waypoint_type = 1,
                 x = extract_value(XRec),
                 y = extract_value(YRec),
@@ -1379,14 +1378,14 @@ decode_waypoint_data(Data) ->
         2 ->
             {Data3, XRec} = decode_type(Data2, varint),
             {Data4, ZRec} = decode_type(Data3, varint),
-            {Data4, #waypoint_data{
+            {Data4, #packet_records:waypoint_data{
                 waypoint_type = 2,
                 x = extract_value(XRec),
                 z = extract_value(ZRec)
             }};
         3 ->
             {Data3, AngleRec} = decode_type(Data2, float),
-            {Data3, #waypoint_data{
+            {Data3, #packet_records:waypoint_data{
                 waypoint_type = 3,
                 angle = extract_value(AngleRec)
             }};
@@ -1411,7 +1410,7 @@ decode_stop_sound(Data) ->
         false ->
             {Data3, undefined}
     end,
-    {Data4, #stop_sound{
+    {Data4, #packet_records:stop_sound{
         flags = Flags,
         source = Source,
         sound = Sound
@@ -1453,7 +1452,7 @@ decode_set_score(Data) ->
         false ->
             {Data7, undefined}
     end,
-    {Data8, #set_score{
+    {Data8, #packet_records:set_score{
         entity_name = EntityName,
         objective_name = ObjectiveName,
         value = Value,
@@ -1465,12 +1464,12 @@ decode_update_advancements(Data) ->
     {Data2, ResetRec}      = decode_type(Data,  bool),
     Reset                   = extract_value(ResetRec),
     {Data3, MappingRec}    = decode_type(Data2, {prefixed_array, [identifier, advancement]}),
-    AdvancementMapping      = MappingRec#prefixed_array.prefixed_array,
+    AdvancementMapping      = MappingRec#packet_records:prefixed_array.prefixed_array,
     {Data4, IdentRec}      = decode_type(Data3, {prefixed_array, identifier}),
-    Identifiers             = IdentRec#prefixed_array.prefixed_array,
+    Identifiers             = IdentRec#packet_records:prefixed_array.prefixed_array,
     {Data5, ProgressRec}   = decode_type(Data4, {prefixed_array, [identifier, advancement_progress]}),
-    ProgressMapping         = ProgressRec#prefixed_array.prefixed_array,
-    {Data5, #update_advancements{
+    ProgressMapping         = ProgressRec#packet_records:prefixed_array.prefixed_array,
+    {Data5, #packet_records:update_advancements{
         reset               = Reset,
         advancement_mapping = AdvancementMapping,
         identifiers         = Identifiers,
@@ -1486,10 +1485,10 @@ decode_advancement(Data) ->
         false -> {Data3, none}
     end,
     {Data5, ReqRec}        = decode_type(Data4, {prefixed_array, {prefixed_array, string}}),
-    Requirements            = ReqRec#prefixed_array.prefixed_array,
+    Requirements            = ReqRec#packet_records:prefixed_array.prefixed_array,
     {Data6, TelRec}        = decode_type(Data5, bool),
     SendsTelemetry          = extract_value(TelRec),
-    {Data6, #advancement{
+    {Data6, #packet_records:advancement{
         parent_id       = ParentId,
         display_data    = DisplayData,
         requirements    = Requirements,
@@ -1515,7 +1514,7 @@ decode_advancement_display(Data) ->
     X                       = extract_value(XRec),
     {Data9, YRec}          = decode_type(Data8, float),
     Y                       = extract_value(YRec),
-    {Data9, #advancement_display{
+    {Data9, #packet_records:advancement_display{
         title              = TitleRec,
         description        = DescRec,
         icon               = IconRec,
@@ -1528,7 +1527,7 @@ decode_advancement_display(Data) ->
 
 decode_advancement_progress(Data) ->
     {Data2, CriteriaRec} = decode_type(Data, {prefixed_array, [identifier, {prefixed_optional, long}]}),
-    Criteria              = CriteriaRec#prefixed_array.prefixed_array,
-    {Data2, #advancement_progress{
+    Criteria              = CriteriaRec#packet_records:prefixed_array.prefixed_array,
+    {Data2, #packet_records:advancement_progress{
         criteria = Criteria
     }}.

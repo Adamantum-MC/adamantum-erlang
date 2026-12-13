@@ -1,8 +1,5 @@
 -module(player).
 
--include("src/data_types/records.hrl").
--include("src/data_types/chunk_records.hrl").
--include("src/data_types/player_records.hrl").
 
 
 -behaviour(gen_server).
@@ -80,12 +77,6 @@ query_block(ChunkManagerPid, BlockX, BlockY, BlockZ) ->
 modify_block(ChunkManagerPid, BlockX, BlockY, BlockZ, BlockId) ->
     chunk_manager:set_block(ChunkManagerPid, BlockX, BlockY, BlockZ, BlockId).
 
-send_chunk_to_player(ChunkX, ChunkZ, State) ->
-    ChunkManagerPid = world_manager:get_chunk_manager(ChunkX, ChunkZ),
-    {ok, ChunkColumn} = chunk_manager:get_chunk(ChunkManagerPid, ChunkX, ChunkZ),
-    Record = chunk:chunk_column_to_level_chunk_record(ChunkColumn),
-    player:send_message('minecraft:level_chunk_with_light', Record, State).
-
 send_to_nearby_players(Pid, Msg) ->
     gen_server:cast(Pid, Msg).
 
@@ -100,8 +91,8 @@ init([Listen_pid, Listen_socket]) ->
             listen_socket = Listen_socket,
             queue = <<>>,
             state_of_play = ?HANDSHAKE,
-            player_data = #player_position{},
-            inventories = #inventories{
+            player_data = #player_records:player_position{},
+            inventories = #player_records:inventories{
                 player_invent = inventory:new_player_inventory(),
                 echest = inventory:new_grid_inventory(3)
             },
@@ -131,8 +122,8 @@ handle_call(get_stored_chunk_managers, _From, State) ->
     {reply, State#state.chunk_managers, State};
 
 handle_call(fetch_chunk_managers, _From, State) ->
-    BlockX = trunc(State#state.player_data#player_position.x),
-    BlockZ = trunc(State#state.player_data#player_position.z),
+    BlockX = trunc((State#state.player_data)#player_records:player_position.x),
+    BlockZ = trunc((State#state.player_data)#player_records:player_position.z),
     Managers = world_manager:get_chunk_managers(BlockX, BlockZ),
     NewState = State#state{chunk_managers = Managers},
     {reply, Managers, NewState};
@@ -175,6 +166,20 @@ handle_info({tcp_error, _Socket, _Reason}, State) ->
     {stop, normal, State};
 handle_info({send_message, PacketName, Record}, State) ->
     send_message(PacketName, Record, State),
+    {noreply, State};
+
+handle_info({chunk_ready, {CX, CZ}, ChunkColumn}, State = #state{state_of_play = ?PLAY}) ->
+    case is_chunk_in_render_distance({CX, CZ}, State#state.current_chunk, State#state.render_distance) of
+        true ->
+            Record = chunk:chunk_column_to_level_chunk_record(ChunkColumn),
+            {ok, NewState} = player:send_message('minecraft:level_chunk_with_light', Record, State),
+            {noreply, NewState};
+        false ->
+            {noreply, State}
+    end;
+handle_info({chunk_ready, _Coords, _ChunkColumn}, State) ->
+    {noreply, State};
+handle_info({chunk_error, _Coords, _Reason}, State) ->
     {noreply, State};
 
 
@@ -353,19 +358,19 @@ decode_message(Data, State) ->
     end.
 
 minecraft_intetion(Record, State) ->
-    {ok, State#state{state_of_play = Record#'minecraft:intention'.next_state}}.
+    {ok, State#state{state_of_play = Record#packet_records:'minecraft:intention'.next_state}}.
 
 minecraft_status_request(State) ->
     {ok, Bin} = file:read_file("src/configuration/status_response.json"),
  
-    Response = #'minecraft:status_response'{
+    Response = #packet_records:'minecraft:status_response'{
         json_response = Bin
         },
     {ok, NewState} = player:send_message('minecraft:status_response', Response, State),
     {ok, NewState#state{state_of_play = ?LOGIN}}.
 
 minecraft_ping_request(Record, State) ->
-    Response = #'minecraft:pong_response'{timestamp = Record#'minecraft:ping_request'.timestamp},
+    Response = #packet_records:'minecraft:pong_response'{timestamp = Record#packet_records:'minecraft:ping_request'.timestamp},
     {ok, NewState} = player:send_message('minecraft:pong_response', Response, State),
     {ok, NewState}.
 minecraft_hello(Record, State) ->
@@ -379,31 +384,31 @@ minecraft_hello(Record, State) ->
 %%    Mojang_profile = mojang_api:get_profile(UUID),
 %%
 %%    Profile = #game_profile{}
-    Profile = #'game_profile'{
-        uuid = Record#'minecraft:hello_serverbound'.uuid,
-        username = Record#'minecraft:hello_serverbound'.name,
+    Profile = #packet_records:game_profile{
+        uuid = Record#packet_records:'minecraft:hello_serverbound'.uuid,
+        username = Record#packet_records:'minecraft:hello_serverbound'.name,
         properties = []
         },
-    Response = #'minecraft:login_finished'{
-        session_id = Record#'minecraft:hello_serverbound'.uuid,
+    Response = #packet_records:'minecraft:login_finished'{
+        session_id = Record#packet_records:'minecraft:hello_serverbound'.uuid,
         profile = Profile},
      {ok, NewState} = player:send_message('minecraft:login_finished', Response, State),
 
     {ok, NewState#state{
-        uuid = Record#'minecraft:hello_serverbound'.uuid,
-        username = Record#'minecraft:hello_serverbound'.name
+        uuid = Record#packet_records:'minecraft:hello_serverbound'.uuid,
+        username = Record#packet_records:'minecraft:hello_serverbound'.name
     }}.
 minecraft_login_acknowledged(_Record, State) ->
     NewState = State#state{state_of_play = ?CONFIGURATION},
     KnownPacks = [["minecraft", "core", "26.2"]],
-    {ok, NewState2} = player:send_message('minecraft:select_known_packs', #'minecraft:select_known_packs'{known_packs = KnownPacks}, NewState),
+    {ok, NewState2} = player:send_message('minecraft:select_known_packs', #packet_records:'minecraft:select_known_packs'{known_packs = KnownPacks}, NewState),
     {ok, NewState2}.
 
 minecraft_select_known_packs(_Record, State) ->
     registry_loader:send_all_registries(State),
     Tags = tag_loader:load_all_tags(),
-    {ok, NewState2} = player:send_message('minecraft:update_tags', #'minecraft:update_tags'{tags = Tags}, State),
-    {ok, NewState3} = player:send_message('minecraft:finish_configuration', #'minecraft:finish_configuration'{}, NewState2),
+    {ok, NewState2} = player:send_message('minecraft:update_tags', #packet_records:'minecraft:update_tags'{tags = Tags}, State),
+    {ok, NewState3} = player:send_message('minecraft:finish_configuration', #packet_records:'minecraft:finish_configuration'{}, NewState2),
     {ok, NewState3}.
 
 minecraft_custom_payload(_Record, State) ->
@@ -416,7 +421,7 @@ minecraft_finish_configuration(_Record, State) ->
     EntityId = erlang:unique_integer([positive]),
     NewState = State#state{state_of_play = ?PLAY, entity_id = EntityId},
     self() ! tick,
-    LoginPacket = #'minecraft:login'{
+    LoginPacket = #packet_records:'minecraft:login'{
         entity_id = EntityId,
         is_hardcore = false,
         dimension_names = ["minecraft:overworld"],
@@ -433,57 +438,56 @@ minecraft_finish_configuration(_Record, State) ->
         previous_game_mode = -1,
         is_debug = false,
         is_flat = false,
-        death_location = #prefixed_optional{some = none, prefixed_optional = none},
+        death_location = #packet_records:prefixed_optional{some = none, prefixed_optional = none},
         portal_cooldown = 0,
         sea_level = 63,
         online_mode = false,
         enforces_secure_chat = false
     },
-    NewState1 = NewState#state{game_mode = LoginPacket#'minecraft:login'.game_mode},
+    NewState1 = NewState#state{game_mode = LoginPacket#packet_records:'minecraft:login'.game_mode},
     {ok, NewState2} = player:send_message('minecraft:login', LoginPacket, NewState1),
-    GameEvent = #'minecraft:game_event'{event = 13, value = 0.0},
+    GameEvent = #packet_records:'minecraft:game_event'{event = 13, value = 0.0},
     {ok, NewState3} = player:send_message('minecraft:game_event', GameEvent, NewState2),
-    PlayerPosition = #'minecraft:player_position'{
+    PlayerPosition = #packet_records:'minecraft:player_position'{
         teleport_id = 100,
-        x = NewState3#state.player_data#player_position.x,
-        y = NewState3#state.player_data#player_position.y,
-        z = NewState3#state.player_data#player_position.z,
+        x = (NewState3#state.player_data)#player_records:player_position.x,
+        y = (NewState3#state.player_data)#player_records:player_position.y,
+        z = (NewState3#state.player_data)#player_records:player_position.z,
         velocity_x = 0,
         velocity_y = 0,
         velocity_z = 0,
-        yaw = NewState3#state.player_data#player_position.yaw,
-        pitch = NewState3#state.player_data#player_position.pitch,
+        yaw = (NewState3#state.player_data)#player_records:player_position.yaw,
+        pitch = (NewState3#state.player_data)#player_records:player_position.pitch,
         flags = 0
     },
     {ok, NewState4} = player:send_message('minecraft:player_position', PlayerPosition, NewState3),
     Username = NewState4#state.username,
-    PlayerInfo = #'minecraft:player_info_update'{
+    PlayerInfo = #packet_records:'minecraft:player_info_update'{
         actions = 1,
         players = [{NewState4#state.uuid, [{add_player, Username, []}]}]
     },
     {ok, NewState5} = player:send_message('minecraft:player_info_update', PlayerInfo, NewState4),
-    {ok, NewState6} = player:send_message('minecraft:set_chunk_cache_center', #'minecraft:set_chunk_cache_center'{chunk_x = 0, chunk_z = 0}, NewState5),
-    {ok, NewState7} = send_surrounding_chunks(0, 0, 12, NewState6),
-    ChunkX = pos_to_chunk_coord(NewState4#state.player_data#player_position.x),
-    ChunkZ = pos_to_chunk_coord(NewState4#state.player_data#player_position.z),
-
-    NewState8 = NewState7#state{current_chunk = {ChunkX, ChunkZ}},
+    ChunkX = pos_to_chunk_coord((NewState5#state.player_data)#player_records:player_position.x),
+    ChunkZ = pos_to_chunk_coord((NewState5#state.player_data)#player_records:player_position.z),
+    {ok, NewState6} = player:send_message('minecraft:set_chunk_cache_center', #packet_records:'minecraft:set_chunk_cache_center'{chunk_x = ChunkX, chunk_z = ChunkZ}, NewState5),
+    NewState7 = NewState6#state{current_chunk = {ChunkX, ChunkZ}},
+    {ok, NewState8} = send_surrounding_chunks(ChunkX, ChunkZ, NewState7#state.render_distance, NewState7),
     join_player_groups({ChunkX, ChunkZ}),
     announce_to_nearby(NewState8),
     {ok, NewState8}.
 
 minecraft_accept_teleportation(Record, State) ->
-    _TeleportId = Record#'minecraft:accept_teleportation'.teleport_id,
+    _TeleportId = Record#packet_records:'minecraft:accept_teleportation'.teleport_id,
     {ok, State}.
 minecraft_move_player_pos(Record, State) ->
     CurrentPos = State#state.player_data,
-    Flags = Record#'minecraft:move_player_pos'.flags,
-    NewX = Record#'minecraft:move_player_pos'.x,
-    NewY = Record#'minecraft:move_player_pos'.y,
-    NewZ = Record#'minecraft:move_player_pos'.z,
+    Flags = Record#packet_records:'minecraft:move_player_pos'.flags,
+    NewX = Record#packet_records:'minecraft:move_player_pos'.x,
+    NewY = Record#packet_records:'minecraft:move_player_pos'.y,
+    NewZ = Record#packet_records:'minecraft:move_player_pos'.z,
     OnGround = (Flags band 16#01) =/= 0,
 
-    NewPos = CurrentPos#player_position{
+    NewPos = CurrentPos#player_records:player_position{
         x = NewX,
         y = NewY,
         z = NewZ,
@@ -492,9 +496,9 @@ minecraft_move_player_pos(Record, State) ->
     },
     {ok, State2} = check_and_update_chunks(NewX, NewZ, State),
 
-    DeltaX = trunc((NewX * 32.0 - CurrentPos#player_position.x * 32.0) * 128.0),
-    DeltaY = trunc((NewY * 32.0 - CurrentPos#player_position.y * 32.0) * 128.0),
-    DeltaZ = trunc((NewZ * 32.0 - CurrentPos#player_position.z * 32.0) * 128.0),
+    DeltaX = trunc((NewX * 32.0 - CurrentPos#player_records:player_position.x * 32.0) * 128.0),
+    DeltaY = trunc((NewY * 32.0 - CurrentPos#player_records:player_position.y * 32.0) * 128.0),
+    DeltaZ = trunc((NewZ * 32.0 - CurrentPos#player_records:player_position.z * 32.0) * 128.0),
 
     ChunkX = pos_to_chunk_coord(NewX),
     ChunkZ = pos_to_chunk_coord(NewZ),
@@ -503,17 +507,17 @@ minecraft_move_player_pos(Record, State) ->
                (DeltaZ > 32767) orelse (DeltaZ < -32768),
     if
         IsTooFar ->
-            TeleportRecord = #'minecraft:teleport_entity'{
+            TeleportRecord = #packet_records:'minecraft:teleport_entity'{
                 entity_id = State2#state.entity_id,
                 x = NewX, y = NewY, z = NewZ,
                 vx = 0.0, vy = 0.0, vz = 0.0,
-                yaw = CurrentPos#player_position.yaw,
-                pitch = CurrentPos#player_position.pitch,
+                yaw = CurrentPos#player_records:player_position.yaw,
+                pitch = CurrentPos#player_records:player_position.pitch,
                 flags = 0, on_ground = OnGround
             },
             broadcast_to_nearby(ChunkX, ChunkZ, {state_update, State2#state.entity_id, 'minecraft:teleport_entity', TeleportRecord});
         true ->
-            MoveRecord = #'minecraft:move_entity_pos'{
+            MoveRecord = #packet_records:'minecraft:move_entity_pos'{
                 entity_id = State2#state.entity_id,
                 delta_x = DeltaX,
                 delta_y = DeltaY,
@@ -528,20 +532,24 @@ minecraft_move_player_pos(Record, State) ->
 %% After the client finishes loading terrain, sync the player inventory
 %% (SPEC: Set Container Content is sent upon initialization of the player's inventory).
 minecraft_player_loaded(_Record, State) ->
-    Content = #'minecraft:container_set_content'{window_id = 0},
+    Content = #packet_records:'minecraft:container_set_content'{
+        window_id = 0,
+        state_id = undefined,
+        carried_item = State#state.carried_item
+    },
     player:send_message('minecraft:container_set_content', Content, State).
 
 %% Serverbound Click Container (SPEC.md).
 %% Ignore wrong window id; on state id mismatch send full Set Container Content;
 %% otherwise simulate the click and Set Container Slot for any mismatches.
 minecraft_container_click(Record, State) ->
-    WindowId = Record#'minecraft:container_click'.window_id,
-    StateId = Record#'minecraft:container_click'.state_id,
-    Slot = Record#'minecraft:container_click'.slot,
-    Button = Record#'minecraft:container_click'.button,
-    Mode = Record#'minecraft:container_click'.mode,
-    ChangedSlots = Record#'minecraft:container_click'.changed_slots,
-    ClientCarried = Record#'minecraft:container_click'.carried_item,
+    WindowId = Record#packet_records:'minecraft:container_click'.window_id,
+    StateId = Record#packet_records:'minecraft:container_click'.state_id,
+    Slot = Record#packet_records:'minecraft:container_click'.slot,
+    Button = Record#packet_records:'minecraft:container_click'.button,
+    Mode = Record#packet_records:'minecraft:container_click'.mode,
+    ChangedSlots = Record#packet_records:'minecraft:container_click'.changed_slots,
+    ClientCarried = Record#packet_records:'minecraft:container_click'.carried_item,
 
     OpenId = State#state.open_window_id,
     case WindowId =:= OpenId of
@@ -553,7 +561,11 @@ minecraft_container_click(Record, State) ->
                 false ->
                     %% SPEC: do not apply the click; full resync instead
                     State1 = State#state{drag_state = undefined},
-                    Content = #'minecraft:container_set_content'{window_id = WindowId},
+                    Content = #packet_records:'minecraft:container_set_content'{
+                        window_id = WindowId,
+                        state_id = undefined,
+                        carried_item = State1#state.carried_item
+                    },
                     player:send_message('minecraft:container_set_content', Content, State1);
                 true ->
                     apply_container_click(WindowId, Mode, Button, Slot,
@@ -562,14 +574,14 @@ minecraft_container_click(Record, State) ->
     end.
 
 apply_container_click(WindowId, Mode, Button, Slot, ChangedSlots, ClientCarried, State) ->
-    #inventories{player_invent = PlayerInv} = State#state.inventories,
+    #player_records:inventories{player_invent = PlayerInv} = State#state.inventories,
     Carried = State#state.carried_item,
     Drag = State#state.drag_state,
     {NewInv, NewCarried, Touched, NewDrag} =
         inventory:container_click(Mode, Button, Slot, PlayerInv, Carried, Drag),
 
     State1 = State#state{
-        inventories = State#state.inventories#inventories{player_invent = NewInv},
+        inventories = (State#state.inventories)#player_records:inventories{player_invent = NewInv},
         carried_item = NewCarried,
         drag_state = NewDrag
     },
@@ -582,7 +594,7 @@ apply_container_click(WindowId, Mode, Button, Slot, ChangedSlots, ClientCarried,
     State2 = send_slot_corrections(WindowId, MismatchSlots, State1),
     case CarriedMismatch of
         true ->
-            Cursor = #'minecraft:set_cursor_item'{carried_item = NewCarried},
+            Cursor = #packet_records:'minecraft:set_cursor_item'{carried_item = NewCarried},
             player:send_message('minecraft:set_cursor_item', Cursor, State2);
         false ->
             {ok, State2}
@@ -600,10 +612,11 @@ slot_mismatches(I, Inv, ChangedSlots) ->
 send_slot_corrections(_WindowId, [], State) ->
     State;
 send_slot_corrections(WindowId, [Slot | Rest], State) ->
-    #inventories{player_invent = Inv} = State#state.inventories,
+    #player_records:inventories{player_invent = Inv} = State#state.inventories,
     SlotData = inventory:get_slot(Inv, Slot),
-    Packet = #'minecraft:container_set_slot'{
+    Packet = #packet_records:'minecraft:container_set_slot'{
         window_id = WindowId,
+        state_id = undefined,
         slot = Slot,
         slot_data = SlotData
     },
@@ -611,7 +624,7 @@ send_slot_corrections(WindowId, [Slot | Rest], State) ->
     send_slot_corrections(WindowId, Rest, State1).
 
 minecraft_container_close(Record, State) ->
-    _WindowId = Record#'minecraft:container_close'.window_id,
+    _WindowId = Record#packet_records:'minecraft:container_close'.window_id,
     %% Always return to player inventory window (id 0).
     {ok, State#state{open_window_id = 0, drag_state = undefined}}.
 
@@ -626,14 +639,14 @@ minecraft_set_creative_mode_slot(Record, State) ->
     end.
 
 apply_set_creative_mode_slot(Record, State) ->
-    Slot = Record#'minecraft:set_creative_mode_slot'.slot,
-    Item = Record#'minecraft:set_creative_mode_slot'.clicked_item,
-    #inventories{player_invent = PlayerInv} = State#state.inventories,
+    Slot = Record#packet_records:'minecraft:set_creative_mode_slot'.slot,
+    Item = Record#packet_records:'minecraft:set_creative_mode_slot'.clicked_item,
+    #player_records:inventories{player_invent = PlayerInv} = State#state.inventories,
     {NewInv, Dropped} = inventory:set_creative_mode_slot(Slot, Item, PlayerInv),
     %% Slot -1: spawn item entity (not yet implemented — drop is discarded).
     _ = Dropped,
     {ok, State#state{
-        inventories = State#state.inventories#inventories{player_invent = NewInv}
+        inventories = (State#state.inventories)#player_records:inventories{player_invent = NewInv}
     }}.
 
 %% ---------------------------------------------------------------------------
@@ -646,10 +659,10 @@ apply_set_creative_mode_slot(Record, State) ->
 
 minecraft_player_action(Record, State) ->
     handle_player_action(
-        Record#'minecraft:player_action'.status,
-        Record#'minecraft:player_action'.location,
-        Record#'minecraft:player_action'.face,
-        Record#'minecraft:player_action'.sequence,
+        Record#packet_records:'minecraft:player_action'.status,
+        Record#packet_records:'minecraft:player_action'.location,
+        Record#packet_records:'minecraft:player_action'.face,
+        Record#packet_records:'minecraft:player_action'.sequence,
         State).
 
 handle_player_action(Status, Location, _Face, Sequence, State) ->
@@ -690,7 +703,7 @@ handle_player_action(Status, Location, _Face, Sequence, State) ->
     end.
 
 apply_hotbar_drop(Kind, State) ->
-    #inventories{player_invent = PlayerInv} = State#state.inventories,
+    #player_records:inventories{player_invent = PlayerInv} = State#state.inventories,
     Hotbar = State#state.current_slot,
     {NewInv, Dropped, Touched} = case Kind of
         one -> inventory:drop_selected_item(PlayerInv, Hotbar);
@@ -699,19 +712,19 @@ apply_hotbar_drop(Kind, State) ->
     %% Item entity spawn not implemented — drop is discarded.
     _ = Dropped,
     State1 = State#state{
-        inventories = State#state.inventories#inventories{player_invent = NewInv}
+        inventories = (State#state.inventories)#player_records:inventories{player_invent = NewInv}
     },
     {ok, send_slot_corrections(0, Touched, State1)}.
 
 apply_swap_hands(State) ->
-    #inventories{player_invent = PlayerInv} = State#state.inventories,
+    #player_records:inventories{player_invent = PlayerInv} = State#state.inventories,
     {NewInv, Touched} = inventory:swap_hands(PlayerInv, State#state.current_slot),
     State1 = State#state{
-        inventories = State#state.inventories#inventories{player_invent = NewInv}
+        inventories = (State#state.inventories)#player_records:inventories{player_invent = NewInv}
     },
     {ok, send_slot_corrections(0, Touched, State1)}.
 
-within_dig_reach(#position{x = BX, y = BY, z = BZ}, #state{player_data = #player_position{x = PX, y = PY, z = PZ}}) ->
+within_dig_reach(#packet_records:position{x = BX, y = BY, z = BZ}, #state{player_data = #player_records:player_position{x = PX, y = PY, z = PZ}}) ->
     DX = (BX + 0.5) - PX,
     DY = (BY + 0.5) - (PY + ?EYE_HEIGHT),
     DZ = (BZ + 0.5) - PZ,
@@ -722,7 +735,7 @@ reject_block_action(Location, Sequence, State) ->
     {ok, State1} = send_block_update(Location, BlockId, State),
     acknowledge_block_change(Sequence, State1#state{digging = undefined}).
 
-break_block(#position{x = BX, y = BY, z = BZ} = Location, Sequence, State) ->
+break_block(#packet_records:position{x = BX, y = BY, z = BZ} = Location, Sequence, State) ->
     ChunkX = BX bsr 4,
     ChunkZ = BZ bsr 4,
     Manager = world_manager:get_chunk_manager(ChunkX, ChunkZ),
@@ -730,26 +743,26 @@ break_block(#position{x = BX, y = BY, z = BZ} = Location, Sequence, State) ->
     {ok, State1} = send_block_update(Location, ?AIR_BLOCK_ID, State),
     broadcast_to_nearby(ChunkX, ChunkZ,
         {event, 'minecraft:block_update',
-         #'minecraft:block_update'{location = Location, block_id = ?AIR_BLOCK_ID}}),
+         #packet_records:'minecraft:block_update'{location = Location, block_id = ?AIR_BLOCK_ID}}),
     acknowledge_block_change(Sequence, State1).
 
-lookup_block_id(#position{x = BX, y = BY, z = BZ}) ->
+lookup_block_id(#packet_records:position{x = BX, y = BY, z = BZ}) ->
     Manager = world_manager:get_chunk_manager(BX bsr 4, BZ bsr 4),
     {ok, Id} = player:query_block(Manager, BX, BY, BZ),
     Id.
 
 send_block_update(Location, BlockId, State) ->
     player:send_message('minecraft:block_update',
-        #'minecraft:block_update'{location = Location, block_id = BlockId},
+        #packet_records:'minecraft:block_update'{location = Location, block_id = BlockId},
         State).
 
 acknowledge_block_change(Sequence, State) ->
     player:send_message('minecraft:block_changed_ack',
-        #'minecraft:block_changed_ack'{sequence = Sequence},
+        #packet_records:'minecraft:block_changed_ack'{sequence = Sequence},
         State).
 
 clear_dig_overlay(Location, State) ->
-    Packet = #'minecraft:block_destruction'{
+    Packet = #packet_records:'minecraft:block_destruction'{
         entity_id = State#state.entity_id,
         location = Location,
         destroy_stage = 10
@@ -761,15 +774,15 @@ clear_dig_overlay(Location, State) ->
 
 minecraft_move_player_pos_rot(Record, State) ->
     CurrentPos = State#state.player_data,
-    Flags = Record#'minecraft:move_player_pos_rot'.flags,
-    NewX = Record#'minecraft:move_player_pos_rot'.x,
-    NewY = Record#'minecraft:move_player_pos_rot'.y,
-    NewZ = Record#'minecraft:move_player_pos_rot'.z,
-    Yaw = Record#'minecraft:move_player_pos_rot'.yaw,
-    Pitch = Record#'minecraft:move_player_pos_rot'.pitch,
+    Flags = Record#packet_records:'minecraft:move_player_pos_rot'.flags,
+    NewX = Record#packet_records:'minecraft:move_player_pos_rot'.x,
+    NewY = Record#packet_records:'minecraft:move_player_pos_rot'.y,
+    NewZ = Record#packet_records:'minecraft:move_player_pos_rot'.z,
+    Yaw = Record#packet_records:'minecraft:move_player_pos_rot'.yaw,
+    Pitch = Record#packet_records:'minecraft:move_player_pos_rot'.pitch,
     OnGround = (Flags band 16#01) =/= 0,
 
-    NewPos = CurrentPos#player_position{
+    NewPos = CurrentPos#player_records:player_position{
         x = NewX,
         y = NewY,
         z = NewZ,
@@ -780,9 +793,9 @@ minecraft_move_player_pos_rot(Record, State) ->
     },
     {ok, State2} = check_and_update_chunks(NewX, NewZ, State),
 
-    DeltaX = trunc((NewX * 32.0 - CurrentPos#player_position.x * 32.0) * 128.0),
-    DeltaY = trunc((NewY * 32.0 - CurrentPos#player_position.y * 32.0) * 128.0),
-    DeltaZ = trunc((NewZ * 32.0 - CurrentPos#player_position.z * 32.0) * 128.0),
+    DeltaX = trunc((NewX * 32.0 - CurrentPos#player_records:player_position.x * 32.0) * 128.0),
+    DeltaY = trunc((NewY * 32.0 - CurrentPos#player_records:player_position.y * 32.0) * 128.0),
+    DeltaZ = trunc((NewZ * 32.0 - CurrentPos#player_records:player_position.z * 32.0) * 128.0),
 
     ChunkX = pos_to_chunk_coord(NewX),
     ChunkZ = pos_to_chunk_coord(NewZ),
@@ -791,7 +804,7 @@ minecraft_move_player_pos_rot(Record, State) ->
                (DeltaZ > 32767) orelse (DeltaZ < -32768),
     if
         IsTooFar ->
-            TeleportRecord = #'minecraft:teleport_entity'{
+            TeleportRecord = #packet_records:'minecraft:teleport_entity'{
                 entity_id = State2#state.entity_id,
                 x = NewX, y = NewY, z = NewZ,
                 vx = 0.0, vy = 0.0, vz = 0.0,
@@ -800,7 +813,7 @@ minecraft_move_player_pos_rot(Record, State) ->
             },
             broadcast_to_nearby(ChunkX, ChunkZ, {state_update, State2#state.entity_id, 'minecraft:teleport_entity', TeleportRecord});
         true ->
-            MoveRecord = #'minecraft:move_entity_pos_rot'{
+            MoveRecord = #packet_records:'minecraft:move_entity_pos_rot'{
                 entity_id = State2#state.entity_id,
                 delta_x = DeltaX,
                 delta_y = DeltaY,
@@ -812,7 +825,7 @@ minecraft_move_player_pos_rot(Record, State) ->
             broadcast_to_nearby(ChunkX, ChunkZ, {state_update, State2#state.entity_id, 'minecraft:move_entity_pos_rot', MoveRecord})
     end,
 
-    HeadRecord = #'minecraft:rotate_head'{
+    HeadRecord = #packet_records:'minecraft:rotate_head'{
         entity_id = State2#state.entity_id,
         head_yaw = Yaw
     },
@@ -822,29 +835,29 @@ minecraft_move_player_pos_rot(Record, State) ->
 
 minecraft_move_player_rot(Record, State) ->
     CurrentPos = State#state.player_data,
-    Flags = Record#'minecraft:move_player_rot'.flags,
-    Yaw = Record#'minecraft:move_player_rot'.yaw,
-    Pitch = Record#'minecraft:move_player_rot'.pitch,
+    Flags = Record#packet_records:'minecraft:move_player_rot'.flags,
+    Yaw = Record#packet_records:'minecraft:move_player_rot'.yaw,
+    Pitch = Record#packet_records:'minecraft:move_player_rot'.pitch,
     OnGround = (Flags band 16#01) =/= 0,
 
-    NewPos = CurrentPos#player_position{
+    NewPos = CurrentPos#player_records:player_position{
         yaw = Yaw,
         pitch = Pitch,
         on_ground = OnGround,
         touching_wall = (Flags band 16#02) =/= 0
     },
 
-    MoveRecord = #'minecraft:move_entity_rot'{
+    MoveRecord = #packet_records:'minecraft:move_entity_rot'{
         entity_id = State#state.entity_id,
         yaw = Yaw,
         pitch = Pitch,
         on_ground = OnGround
     },
 
-    ChunkX = pos_to_chunk_coord(CurrentPos#player_position.x),
-    ChunkZ = pos_to_chunk_coord(CurrentPos#player_position.z),
+    ChunkX = pos_to_chunk_coord(CurrentPos#player_records:player_position.x),
+    ChunkZ = pos_to_chunk_coord(CurrentPos#player_records:player_position.z),
     broadcast_to_nearby(ChunkX, ChunkZ, {state_update, State#state.entity_id, 'minecraft:move_entity_rot', MoveRecord}),
-    HeadRecord = #'minecraft:rotate_head'{
+    HeadRecord = #packet_records:'minecraft:rotate_head'{
         entity_id = State#state.entity_id,
         head_yaw = Yaw
     },
@@ -857,8 +870,8 @@ minecraft_player_input(_Record, State) ->
 
 minecraft_move_player_status_only(Record, State) ->
     CurrentPos = State#state.player_data,
-    Flags = Record#'minecraft:move_player_status_only'.flags,
-    NewPos = CurrentPos#player_position{
+    Flags = Record#packet_records:'minecraft:move_player_status_only'.flags,
+    NewPos = CurrentPos#player_records:player_position{
         on_ground = (Flags band 16#01) =/= 0,
         touching_wall = (Flags band 16#02) =/= 0
     },
@@ -882,7 +895,7 @@ handle_chunk_change(OldChunk, NewChunk, State) ->
     R = State#state.render_distance,
     {OldChunkX, OldChunkZ} = OldChunk,
     {NewChunkX, NewChunkZ} = NewChunk,
-    SetCenter = #'minecraft:set_chunk_cache_center'{chunk_x = NewChunkX, chunk_z = NewChunkZ},
+    SetCenter = #packet_records:'minecraft:set_chunk_cache_center'{chunk_x = NewChunkX, chunk_z = NewChunkZ},
     {ok, State2} = player:send_message('minecraft:set_chunk_cache_center', SetCenter, State),
     OldSet = ordsets:from_list([{X, Z} || X <- lists:seq(OldChunkX - R, OldChunkX + R), Z <- lists:seq(OldChunkZ - R, OldChunkZ + R)]),
     NewSet = ordsets:from_list([{X, Z} || X <- lists:seq(NewChunkX - R, NewChunkX + R), Z <- lists:seq(NewChunkZ - R, NewChunkZ + R)]),
@@ -902,22 +915,20 @@ handle_chunk_change(OldChunk, NewChunk, State) ->
 
     State4 = lists:foldl(
         fun({UnloadX, UnloadZ}, AccState) ->
-            UnloadRecord = #'minecraft:forget_level_chunk'{chunk_x = UnloadX, chunk_z = UnloadZ},
+            UnloadRecord = #packet_records:'minecraft:forget_level_chunk'{chunk_x = UnloadX, chunk_z = UnloadZ},
             {ok, NextState} = player:send_message('minecraft:forget_level_chunk', UnloadRecord, AccState),
             NextState
         end,
         State3,
         ToUnload
     ),
-    State5 = lists:foldl(
-        fun({LoadX, LoadZ}, AccState) ->
-            {ok, NewState} = send_chunk_to_player(LoadX, LoadZ, AccState),
-            NewState
+    lists:foreach(
+        fun({LoadX, LoadZ}) ->
+            world_manager:request_chunk(LoadX, LoadZ, self())
         end,
-        State4,
         ToLoad
     ),
-    {ok, State5}.
+    {ok, State4}.
 
 
 
@@ -926,20 +937,32 @@ handle_chunk_change(OldChunk, NewChunk, State) ->
     
 
 send_surrounding_chunks(CenterChunkX, CenterChunkZ, RenderDistance, State) ->
+    notify_scheduler_player_chunk({CenterChunkX, CenterChunkZ}),
     ChunkCoords = [
-        {X, Z} 
+        {X, Z}
         || X <- lists:seq(CenterChunkX - RenderDistance, CenterChunkX + RenderDistance),
            Z <- lists:seq(CenterChunkZ - RenderDistance, CenterChunkZ + RenderDistance)
     ],
-    FinalState = lists:foldl(
-        fun({CX, CZ}, AccState) ->
-            {ok, NewState} = send_chunk_to_player(CX, CZ, AccState),
-            NewState
-        end, 
-        State, 
+    SortedCoords = lists:sort(
+        fun({X1, Z1}, {X2, Z2}) ->
+            DX1 = X1 - CenterChunkX,
+            DZ1 = Z1 - CenterChunkZ,
+            DX2 = X2 - CenterChunkX,
+            DZ2 = Z2 - CenterChunkZ,
+            (DX1 * DX1 + DZ1 * DZ1) =< (DX2 * DX2 + DZ2 * DZ2)
+        end,
         ChunkCoords
     ),
-    {ok, FinalState}.
+    lists:foreach(
+        fun({CX, CZ}) ->
+            world_manager:request_chunk(CX, CZ, self())
+        end,
+        SortedCoords
+    ),
+    {ok, State}.
+
+is_chunk_in_render_distance({CX, CZ}, {CenterX, CenterZ}, RenderDistance) ->
+    abs(CX - CenterX) =< RenderDistance andalso abs(CZ - CenterZ) =< RenderDistance.
 
 
 minecraft_client_tick_end(_Record, State) ->
@@ -961,18 +984,33 @@ minecraft_client_tick_end(_Record, State) ->
 join_player_groups({ChunkX, ChunkZ}) ->
     Self = self(),
     ok = pg:join(?PG_SCOPE, ?PG_ONLINE, Self),
-    ok = pg:join(?PG_SCOPE, {chunk, ChunkX, ChunkZ}, Self).
+    ok = pg:join(?PG_SCOPE, {chunk, ChunkX, ChunkZ}, Self),
+    notify_scheduler_player_chunk({ChunkX, ChunkZ}).
 
 leave_player_groups({ChunkX, ChunkZ}) ->
     Self = self(),
     _ = pg:leave(?PG_SCOPE, ?PG_ONLINE, Self),
     _ = pg:leave(?PG_SCOPE, {chunk, ChunkX, ChunkZ}, Self),
+    notify_scheduler_player_left(),
     ok.
 
 move_chunk_group({OldX, OldZ}, {NewX, NewZ}) ->
     Self = self(),
     _ = pg:leave(?PG_SCOPE, {chunk, OldX, OldZ}, Self),
-    ok = pg:join(?PG_SCOPE, {chunk, NewX, NewZ}, Self).
+    ok = pg:join(?PG_SCOPE, {chunk, NewX, NewZ}, Self),
+    notify_scheduler_player_chunk({NewX, NewZ}).
+
+notify_scheduler_player_chunk(ChunkCoords) ->
+    case whereis(wg_scheduler) of
+        undefined -> ok;
+        Pid -> wg_scheduler:update_player_chunk(Pid, self(), ChunkCoords)
+    end.
+
+notify_scheduler_player_left() ->
+    case whereis(wg_scheduler) of
+        undefined -> ok;
+        Pid -> wg_scheduler:remove_player(Pid, self())
+    end.
 
 online_player_pids() ->
     pg:get_members(?PG_SCOPE, ?PG_ONLINE).
@@ -1088,7 +1126,7 @@ encode_message(PacketName, Record, State) ->
             encode_player_action(Record, State)
     end.
 
-encode_teleport_entity(#'minecraft:teleport_entity'{
+encode_teleport_entity(#packet_records:'minecraft:teleport_entity'{
     entity_id = EntityId,
     x = X, y = Y, z = Z,
     vx = Vx, vy = Vy, vz = Vz,
@@ -1099,72 +1137,72 @@ encode_teleport_entity(#'minecraft:teleport_entity'{
 encode_teleport_entity({'minecraft:teleport_entity', DataList}, State) ->
     {{'minecraft:teleport_entity', DataList}, State}.
 
-encode_rotate_head(#'minecraft:rotate_head'{entity_id = EntityId, head_yaw = HeadYaw}, State) ->
+encode_rotate_head(#packet_records:'minecraft:rotate_head'{entity_id = EntityId, head_yaw = HeadYaw}, State) ->
     {{'minecraft:rotate_head', [EntityId, HeadYaw]}, State};
 encode_rotate_head({'minecraft:rotate_head', [EntityId, HeadYaw]}, State) ->
     {{'minecraft:rotate_head', [EntityId, HeadYaw]}, State}.
 
-encode_remove_entities(#'minecraft:remove_entities'{entity_ids = EntityIds}, State) ->
+encode_remove_entities(#packet_records:'minecraft:remove_entities'{entity_ids = EntityIds}, State) ->
     {{'minecraft:remove_entities', [EntityIds]}, State};
 encode_remove_entities(EntityIds, State) when is_list(EntityIds) ->
     {{'minecraft:remove_entities', [EntityIds]}, State}.
 
 encode_add_entity(Record, State) ->
     {{'minecraft:add_entity', [
-        Record#'minecraft:add_entity'.entity_id,
-        Record#'minecraft:add_entity'.uuid,
-        Record#'minecraft:add_entity'.type,
-        Record#'minecraft:add_entity'.x,
-        Record#'minecraft:add_entity'.y,
-        Record#'minecraft:add_entity'.z,
-        Record#'minecraft:add_entity'.velocity,
-        Record#'minecraft:add_entity'.pitch,
-        Record#'minecraft:add_entity'.yaw,
-        Record#'minecraft:add_entity'.head_yaw,
-        Record#'minecraft:add_entity'.data
+        Record#packet_records:'minecraft:add_entity'.entity_id,
+        Record#packet_records:'minecraft:add_entity'.uuid,
+        Record#packet_records:'minecraft:add_entity'.type,
+        Record#packet_records:'minecraft:add_entity'.x,
+        Record#packet_records:'minecraft:add_entity'.y,
+        Record#packet_records:'minecraft:add_entity'.z,
+        Record#packet_records:'minecraft:add_entity'.velocity,
+        Record#packet_records:'minecraft:add_entity'.pitch,
+        Record#packet_records:'minecraft:add_entity'.yaw,
+        Record#packet_records:'minecraft:add_entity'.head_yaw,
+        Record#packet_records:'minecraft:add_entity'.data
     ]}, State}.
 
 encode_move_entity_pos_rot(Record, State) ->
     {{'minecraft:move_entity_pos_rot', [
-        Record#'minecraft:move_entity_pos_rot'.entity_id,
-        Record#'minecraft:move_entity_pos_rot'.delta_x,
-        Record#'minecraft:move_entity_pos_rot'.delta_y,
-        Record#'minecraft:move_entity_pos_rot'.delta_z,
-        Record#'minecraft:move_entity_pos_rot'.yaw,
-        Record#'minecraft:move_entity_pos_rot'.pitch,
-        Record#'minecraft:move_entity_pos_rot'.on_ground
+        Record#packet_records:'minecraft:move_entity_pos_rot'.entity_id,
+        Record#packet_records:'minecraft:move_entity_pos_rot'.delta_x,
+        Record#packet_records:'minecraft:move_entity_pos_rot'.delta_y,
+        Record#packet_records:'minecraft:move_entity_pos_rot'.delta_z,
+        Record#packet_records:'minecraft:move_entity_pos_rot'.yaw,
+        Record#packet_records:'minecraft:move_entity_pos_rot'.pitch,
+        Record#packet_records:'minecraft:move_entity_pos_rot'.on_ground
     ]}, State}.
 
 encode_move_entity_pos(Record, State) ->
     {{'minecraft:move_entity_pos', [
-        Record#'minecraft:move_entity_pos'.entity_id,
-        Record#'minecraft:move_entity_pos'.delta_x,
-        Record#'minecraft:move_entity_pos'.delta_y,
-        Record#'minecraft:move_entity_pos'.delta_z,
-        Record#'minecraft:move_entity_pos'.on_ground
+        Record#packet_records:'minecraft:move_entity_pos'.entity_id,
+        Record#packet_records:'minecraft:move_entity_pos'.delta_x,
+        Record#packet_records:'minecraft:move_entity_pos'.delta_y,
+        Record#packet_records:'minecraft:move_entity_pos'.delta_z,
+        Record#packet_records:'minecraft:move_entity_pos'.on_ground
     ]}, State}.
 
 encode_move_entity_rot(Record, State) ->
     {{'minecraft:move_entity_rot', [
-        Record#'minecraft:move_entity_rot'.entity_id,
-        Record#'minecraft:move_entity_rot'.yaw,
-        Record#'minecraft:move_entity_rot'.pitch,
-        Record#'minecraft:move_entity_rot'.on_ground
+        Record#packet_records:'minecraft:move_entity_rot'.entity_id,
+        Record#packet_records:'minecraft:move_entity_rot'.yaw,
+        Record#packet_records:'minecraft:move_entity_rot'.pitch,
+        Record#packet_records:'minecraft:move_entity_rot'.on_ground
     ]}, State}.
 
 
 
 
 encode_status_response(Record, State) ->
-    {{'minecraft:status_response', [Record#'minecraft:status_response'.json_response]}, State}.
+    {{'minecraft:status_response', [Record#packet_records:'minecraft:status_response'.json_response]}, State}.
 
 encode_pong_request(Record, State) ->
-    {{'minecraft:pong_response', [Record#'minecraft:pong_response'.timestamp]}, State}.
+    {{'minecraft:pong_response', [Record#packet_records:'minecraft:pong_response'.timestamp]}, State}.
 
 encode_login_finished(Record, State) ->
-    {{'minecraft:login_finished', [Record#'minecraft:login_finished'.profile, Record#'minecraft:login_finished'.session_id]}, State}.
+    {{'minecraft:login_finished', [Record#packet_records:'minecraft:login_finished'.profile, Record#packet_records:'minecraft:login_finished'.session_id]}, State}.
 
-encode_registry_data(#'minecraft:registry_data'{registry_id = RegId, entries = Entries}, State) ->
+encode_registry_data(#packet_records:'minecraft:registry_data'{registry_id = RegId, entries = Entries}, State) ->
     {{'minecraft:registry_data', [RegId, Entries]}, State};
 encode_registry_data({'minecraft:registry_data', [RegId, Entries]}, State) ->
     {{'minecraft:registry_data', [RegId, Entries]}, State}.
@@ -1172,13 +1210,13 @@ encode_registry_data({'minecraft:registry_data', [RegId, Entries]}, State) ->
 encode_finish_configuration(_Record, State) ->
     {{'minecraft:finish_configuration', []}, State}.
 
-encode_select_known_packs(#'minecraft:select_known_packs'{known_packs = KnownPacks}, State) ->
+encode_select_known_packs(#packet_records:'minecraft:select_known_packs'{known_packs = KnownPacks}, State) ->
     {{'minecraft:select_known_packs', [KnownPacks]}, State}.
 
-encode_update_tags(#'minecraft:update_tags'{tags = Tags}, State) ->
+encode_update_tags(#packet_records:'minecraft:update_tags'{tags = Tags}, State) ->
     {{'minecraft:update_tags', [Tags]}, State}.
 
-encode_login(#'minecraft:login'{
+encode_login(#packet_records:'minecraft:login'{
     entity_id = EntityId,
     is_hardcore = IsHardcore,
     dimension_names = DimensionNames,
@@ -1210,12 +1248,12 @@ encode_login(#'minecraft:login'{
 encode_login({'minecraft:login', Fields}, State) ->
     {{'minecraft:login', Fields}, State}.
 
-encode_game_event(#'minecraft:game_event'{event = Event, value = Value}, State) ->
+encode_game_event(#packet_records:'minecraft:game_event'{event = Event, value = Value}, State) ->
     {{'minecraft:game_event', [Event, Value]}, State};
 encode_game_event({'minecraft:game_event', [Event, Value]}, State) ->
     {{'minecraft:game_event', [Event, Value]}, State}.
 
-encode_container_set_content(#'minecraft:container_set_content'{
+encode_container_set_content(#packet_records:'minecraft:container_set_content'{
     window_id = WindowId,
     state_id = StateId0,
     slot_data = SlotData0,
@@ -1254,12 +1292,12 @@ resolve_container_set_content(_WindowId, StateId0, SlotData0, Carried0, State) -
 %% Map a window ID to the server's slot list for that window.
 %% Window 0 is always the player inventory (crafting, armor, main, hotbar, offhand).
 %% Open screens not yet modelled as separate inventories: fall back to player inventory.
-slots_for_window(0, #state{inventories = #inventories{player_invent = PlayerInv}}) ->
+slots_for_window(0, #state{inventories = #player_records:inventories{player_invent = PlayerInv}}) ->
     inventory:to_slot_list(PlayerInv);
-slots_for_window(_WindowId, #state{inventories = #inventories{player_invent = PlayerInv}}) ->
+slots_for_window(_WindowId, #state{inventories = #player_records:inventories{player_invent = PlayerInv}}) ->
     inventory:to_slot_list(PlayerInv).
 
-encode_container_click(#'minecraft:container_click'{
+encode_container_click(#packet_records:'minecraft:container_click'{
     window_id = WindowId,
     state_id = StateId,
     slot = Slot,
@@ -1272,20 +1310,20 @@ encode_container_click(#'minecraft:container_click'{
 encode_container_click({'minecraft:container_click', Fields}, State) ->
     {{'minecraft:container_click', Fields}, State}.
 
-encode_block_changed_ack(#'minecraft:block_changed_ack'{sequence = Sequence}, State) ->
+encode_block_changed_ack(#packet_records:'minecraft:block_changed_ack'{sequence = Sequence}, State) ->
     {{'minecraft:block_changed_ack', [Sequence]}, State}.
 
-encode_block_update(#'minecraft:block_update'{location = Location, block_id = BlockId}, State) ->
+encode_block_update(#packet_records:'minecraft:block_update'{location = Location, block_id = BlockId}, State) ->
     {{'minecraft:block_update', [Location, BlockId]}, State}.
 
-encode_block_destruction(#'minecraft:block_destruction'{
+encode_block_destruction(#packet_records:'minecraft:block_destruction'{
     entity_id = EntityId,
     location = Location,
     destroy_stage = Stage
 }, State) ->
     {{'minecraft:block_destruction', [EntityId, Location, Stage]}, State}.
 
-encode_player_action(#'minecraft:player_action'{
+encode_player_action(#packet_records:'minecraft:player_action'{
     status = Status,
     location = Location,
     face = Face,
@@ -1293,7 +1331,7 @@ encode_player_action(#'minecraft:player_action'{
 }, State) ->
     {{'minecraft:player_action', [Status, Location, Face, Sequence]}, State}.
 
-encode_container_set_slot(#'minecraft:container_set_slot'{
+encode_container_set_slot(#packet_records:'minecraft:container_set_slot'{
     window_id = WindowId,
     state_id = StateId0,
     slot = Slot,
@@ -1314,16 +1352,16 @@ encode_container_set_slot(#'minecraft:container_set_slot'{
 encode_container_set_slot({'minecraft:container_set_slot', Fields}, State) ->
     {{'minecraft:container_set_slot', Fields}, State}.
 
-encode_set_cursor_item(#'minecraft:set_cursor_item'{carried_item = Carried}, State) ->
+encode_set_cursor_item(#packet_records:'minecraft:set_cursor_item'{carried_item = Carried}, State) ->
     NewState = case State of
         #state{} -> State#state{carried_item = Carried};
         _ -> State
     end,
     {{'minecraft:set_cursor_item', [Carried]}, NewState}.
 
-encode_player_info_update(Record = #'minecraft:player_info_update'{}, State) ->
+encode_player_info_update(Record = #packet_records:'minecraft:player_info_update'{}, State) ->
     {{'minecraft:player_info_update', [Record]}, State};
-encode_player_info_update(Record = #player_info_update{}, State) ->
+encode_player_info_update(Record = #packet_records:player_info_update{}, State) ->
     {{'minecraft:player_info_update', [Record]}, State};
 encode_player_info_update({'minecraft:player_info_update', Fields}, State) ->
     {{'minecraft:player_info_update', Fields}, State};
@@ -1331,7 +1369,7 @@ encode_player_info_update({Actions, Players}, State) ->
     {{'minecraft:player_info_update', [{Actions, Players}]}, State}.
 
 
-encode_player_position(#'minecraft:player_position'{
+encode_player_position(#packet_records:'minecraft:player_position'{
     teleport_id = TeleportId,
     x = X,
     y = Y,
@@ -1348,7 +1386,7 @@ encode_player_position(#'minecraft:player_position'{
 encode_player_position({'minecraft:player_position', Fields}, State) ->
     {{'minecraft:player_position', Fields}, State}.
 
-encode_set_chunk_cache_center(#'minecraft:set_chunk_cache_center'{chunk_x = ChunkX, chunk_z = ChunkZ}, State) ->
+encode_set_chunk_cache_center(#packet_records:'minecraft:set_chunk_cache_center'{chunk_x = ChunkX, chunk_z = ChunkZ}, State) ->
     {{'minecraft:set_chunk_cache_center', [ChunkX, ChunkZ]}, update_current_chunk(ChunkX, ChunkZ, State)};
 encode_set_chunk_cache_center({'minecraft:set_chunk_cache_center', [ChunkX, ChunkZ]}, State) ->
     {{'minecraft:set_chunk_cache_center', [ChunkX, ChunkZ]}, update_current_chunk(ChunkX, ChunkZ, State)};
@@ -1361,14 +1399,14 @@ update_current_chunk(_ChunkX, _ChunkZ, State) ->
     %% Tests may encode with State = undefined.
     State.
 
-encode_forget_level_chunk(#'minecraft:forget_level_chunk'{chunk_z = ChunkZ, chunk_x = ChunkX}, State) ->
+encode_forget_level_chunk(#packet_records:'minecraft:forget_level_chunk'{chunk_z = ChunkZ, chunk_x = ChunkX}, State) ->
     {{'minecraft:forget_level_chunk', [ChunkZ, ChunkX]}, State};
 encode_forget_level_chunk({'minecraft:forget_level_chunk', [ChunkZ, ChunkX]}, State) ->
     {{'minecraft:forget_level_chunk', [ChunkZ, ChunkX]}, State};
 encode_forget_level_chunk({ChunkZ, ChunkX}, State) ->
     {{'minecraft:forget_level_chunk', [ChunkZ, ChunkX]}, State}.
 
-encode_level_chunk_with_light(#'minecraft:level_chunk_with_light'{
+encode_level_chunk_with_light(#chunk_records:'minecraft:level_chunk_with_light'{
     chunk_x = X,
     chunk_z = Z,
     heightmaps = Heightmaps,
@@ -1380,15 +1418,15 @@ encode_level_chunk_with_light(#'minecraft:level_chunk_with_light'{
 encode_level_chunk_with_light({'minecraft:level_chunk_with_light', DataList}, State) ->
     {{'minecraft:level_chunk_with_light', DataList}, State}.
 
-build_add_entity_record(EntityId, UUID, #player_position{x = X, y = Y, z = Z, yaw = Yaw, pitch = Pitch}) ->
-    #'minecraft:add_entity'{
+build_add_entity_record(EntityId, UUID, #player_records:player_position{x = X, y = Y, z = Z, yaw = Yaw, pitch = Pitch}) ->
+    #packet_records:'minecraft:add_entity'{
         entity_id = EntityId,
         uuid = UUID,
         type = 156,
         x = X,
         y = Y,
         z = Z,
-        velocity = #lp_vec3{x = 0.0, y = 0.0, z = 0.0},
+        velocity = #packet_records:lp_vec3{x = 0.0, y = 0.0, z = 0.0},
         pitch = Pitch,
         yaw = Yaw,
         head_yaw = Yaw,
@@ -1409,7 +1447,7 @@ spawn_other_player(OtherEntityId, OtherUUID, OtherUsername0, OtherPos, State) ->
     %% ADD_PLAYER | UPDATE_GAME_MODE | UPDATE_LISTED | UPDATE_LATENCY
     Actions = 16#01 bor 16#04 bor 16#08 bor 16#10,
     GameMode = State#state.game_mode,
-    PlayerInfoRec = #'minecraft:player_info_update'{
+    PlayerInfoRec = #packet_records:'minecraft:player_info_update'{
         actions = Actions,
         players = [{OtherUUID, [
             {add_player, OtherUsername, []},
@@ -1443,7 +1481,7 @@ intro_self_to(SenderPid, OtherEntityId, State) ->
 forget_other_player(OtherEntityId, State) ->
     case sets:is_element(OtherEntityId, State#state.loaded_entities) of
         true ->
-            RemoveRec = #'minecraft:remove_entities'{entity_ids = [OtherEntityId]},
+            RemoveRec = #packet_records:'minecraft:remove_entities'{entity_ids = [OtherEntityId]},
             {ok, State2} = player:send_message('minecraft:remove_entities', RemoveRec, State),
             State2#state{
                 loaded_entities = sets:del_element(OtherEntityId, State2#state.loaded_entities),
@@ -1489,6 +1527,3 @@ handle_nearby_event({event, player_left_view, {_SenderPid, OtherEntityId}}, Stat
 handle_nearby_event({event, PacketName, Record}, State) ->
     NewEvents = State#state.pending_events ++ [{PacketName, Record}],
     {noreply, State#state{pending_events = NewEvents}}.
-
-
-

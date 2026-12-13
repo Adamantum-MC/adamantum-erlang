@@ -1,7 +1,10 @@
 -module(text_component_tests).
--include("src/data_types/records.hrl").
 
 -include_lib("eunit/include/eunit.hrl").
+
+ensure_native_records_test_() ->
+    app:ensure_native_records_loaded(),
+    [].
 string_shorthand_test() ->
     SNBT = <<"\"Hello world\"">>,
     Comp = text_component:decode(SNBT),
@@ -119,7 +122,7 @@ decode_type_integration_test() ->
     %% Length prefixed string format in decode_type
     LenBin = encode:encode_type(byte_size(SNBTBin), varint),
     InputBin = <<LenBin/binary, SNBTBin/binary, "rest">>,
-    {Rest, #text_component{component_map = Comp}} = decode:decode_type(InputBin, text_component),
+    {Rest, #packet_records:text_component{component_map = Comp}} = decode:decode_type(InputBin, text_component),
     ?assertEqual(<<"rest">>, Rest),
     ?assertEqual(<<"text">>, maps:get(type, Comp)),
     ?assertEqual(<<"Integration">>, maps:get(text, Comp)).
@@ -128,7 +131,7 @@ encode_type_integration_test() ->
     CompMap = #{type => <<"text">>, text => <<"Encoded">>},
     EncBin = encode:encode_type(CompMap, text_component),
     ?assert(is_binary(EncBin)),
-    {Rest, #text_component{component_map = DecodedComp}} = decode:decode_type(EncBin, text_component),
+    {Rest, #packet_records:text_component{component_map = DecodedComp}} = decode:decode_type(EncBin, text_component),
     ?assertEqual(<<>>, Rest),
     ?assertEqual(<<"text">>, maps:get(type, DecodedComp)),
     ?assertEqual(<<"Encoded">>, maps:get(text, DecodedComp)).

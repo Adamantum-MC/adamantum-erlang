@@ -1,251 +1,257 @@
 -module(encode_then_decode).
--include("src/data_types/records.hrl").
 
--include("src/data_types/components/component_records.hrl").
 -include_lib("eunit/include/eunit.hrl").
+
+ensure_native_records_test_() ->
+    app:ensure_native_records_loaded(),
+    [].
 bool_test() ->
-    {<<>>, #bool{bool = true}} = decode:decode_type(encode:encode_type(true, bool), bool),
-    {<<>>, #bool{bool = false}} = decode:decode_type(encode:encode_type(false, bool), bool).
+    {<<>>, #packet_records:bool{bool = true}} = decode:decode_type(encode:encode_type(true, bool), bool),
+    {<<>>, #packet_records:bool{bool = false}} = decode:decode_type(encode:encode_type(false, bool), bool).
 
 byte_test() ->
-    {<<>>, #byte{byte = 42}} = decode:decode_type(encode:encode_type(42, byte), byte),
-    {<<>>, #byte{byte = -42}} = decode:decode_type(encode:encode_type(-42, byte), byte).
+    {<<>>, #packet_records:byte{byte = 42}} = decode:decode_type(encode:encode_type(42, byte), byte),
+    {<<>>, #packet_records:byte{byte = -42}} = decode:decode_type(encode:encode_type(-42, byte), byte).
 
 ubyte_test() ->
-    {<<>>, #ubyte{ubyte = 200}} = decode:decode_type(encode:encode_type(200, ubyte), ubyte).
+    {<<>>, #packet_records:ubyte{ubyte = 200}} = decode:decode_type(encode:encode_type(200, ubyte), ubyte).
 
 short_test() ->
-    {<<>>, #short{short = 12345}} = decode:decode_type(encode:encode_type(12345, short), short),
-    {<<>>, #short{short = -12345}} = decode:decode_type(encode:encode_type(-12345, short), short).
+    {<<>>, #packet_records:short{short = 12345}} = decode:decode_type(encode:encode_type(12345, short), short),
+    {<<>>, #packet_records:short{short = -12345}} = decode:decode_type(encode:encode_type(-12345, short), short).
 
 ushort_test() ->
-    {<<>>, #ushort{ushort = 50000}} = decode:decode_type(encode:encode_type(50000, ushort), ushort).
+    {<<>>, #packet_records:ushort{ushort = 50000}} = decode:decode_type(encode:encode_type(50000, ushort), ushort).
 
 int_test() ->
-    {<<>>, #int{int = 1000000}} = decode:decode_type(encode:encode_type(1000000, int), int),
-    {<<>>, #int{int = -1000000}} = decode:decode_type(encode:encode_type(-1000000, int), int).
+    {<<>>, #packet_records:int{int = 1000000}} = decode:decode_type(encode:encode_type(1000000, int), int),
+    {<<>>, #packet_records:int{int = -1000000}} = decode:decode_type(encode:encode_type(-1000000, int), int).
 
 long_test() ->
     Val = 9223372036854775807,
-    {<<>>, #long{long = Val}} = decode:decode_type(encode:encode_type(Val, long), long).
+    {<<>>, #packet_records:long{long = Val}} = decode:decode_type(encode:encode_type(Val, long), long).
 
 float_test() ->
     Val = 3.14159,
     Encoded = encode:encode_type(Val, float),
-    {<<>>, #float{float = Decoded}} = decode:decode_type(Encoded, float),
+    {<<>>, #packet_records:float{float = Decoded}} = decode:decode_type(Encoded, float),
     ?assert(abs(Val - Decoded) < 0.0001).
 
 double_test() ->
     Val = 3.141592653589793,
     Encoded = encode:encode_type(Val, double),
-    {<<>>, #double{double = Decoded}} = decode:decode_type(Encoded, double),
+    {<<>>, #packet_records:double{double = Decoded}} = decode:decode_type(Encoded, double),
     ?assertEqual(Val, Decoded).
 
 string_test() ->
     Str = "Hello Minecraft!",
     Encoded = encode:encode_type(Str, string),
-    {<<>>, #string{string = Decoded}} = decode:decode_type(Encoded, string),
+    {<<>>, #packet_records:string{string = Decoded}} = decode:decode_type(Encoded, string),
     ?assertEqual(Str, Decoded),
     EncodedBin = encode:encode_type(<<"Hello Minecraft!">>, string),
-    {<<>>, #string{string = Decoded2}} = decode:decode_type(EncodedBin, string),
+    {<<>>, #packet_records:string{string = Decoded2}} = decode:decode_type(EncodedBin, string),
     ?assertEqual(Str, Decoded2).
 
 json_text_component_test() ->
     Map = #{<<"text">> => <<"Hello world">>, <<"color">> => <<"blue">>},
     EncodedMap = encode:encode_type(Map, json_text_component),
-    {<<>>, #json_text_component{json_component_map = DecodedMap}} = decode:decode_type(EncodedMap, json_text_component),
+    {<<>>, #packet_records:json_text_component{json_component_map = DecodedMap}} = decode:decode_type(EncodedMap, json_text_component),
     ?assertEqual(Map, DecodedMap),
 
     RawJson = <<"{\"text\":\"Hello\",\"bold\":true}">>,
     EncodedRaw = encode:encode_type(RawJson, json_text_component),
-    {<<>>, #json_text_component{json_component_map = DecodedRaw}} = decode:decode_type(EncodedRaw, json_text_component),
+    {<<>>, #packet_records:json_text_component{json_component_map = DecodedRaw}} = decode:decode_type(EncodedRaw, json_text_component),
     ?assertEqual(#{<<"text">> => <<"Hello">>, <<"bold">> => true}, DecodedRaw),
 
     CompList = [#{<<"text">> => <<"Part 1">>}, #{<<"text">> => <<"Part 2">>}],
     EncodedList = encode:encode_type(CompList, json_text_component),
-    {<<>>, #json_text_component{json_component_map = DecodedList}} = decode:decode_type(EncodedList, json_text_component),
+    {<<>>, #packet_records:json_text_component{json_component_map = DecodedList}} = decode:decode_type(EncodedList, json_text_component),
     ?assertEqual(CompList, DecodedList).
 
 varint_test() ->
-    {<<>>, #varint{varint = 0}} = decode:decode_type(encode:encode_type(0, varint), varint),
-    {<<>>, #varint{varint = 128}} = decode:decode_type(encode:encode_type(128, varint), varint),
-    {<<>>, #varint{varint = 300}} = decode:decode_type(encode:encode_type(300, varint), varint),
-    {<<>>, #varint{varint = 2147483647}} = decode:decode_type(encode:encode_type(2147483647, varint), varint),
-    {<<>>, #varint{varint = -1}} = decode:decode_type(encode:encode_type(-1, varint), varint),
-    {<<>>, #varint{varint = -2147483648}} = decode:decode_type(encode:encode_type(-2147483648, varint), varint).
+    {<<>>, #packet_records:varint{varint = 0}} = decode:decode_type(encode:encode_type(0, varint), varint),
+    {<<>>, #packet_records:varint{varint = 128}} = decode:decode_type(encode:encode_type(128, varint), varint),
+    {<<>>, #packet_records:varint{varint = 300}} = decode:decode_type(encode:encode_type(300, varint), varint),
+    {<<>>, #packet_records:varint{varint = 2147483647}} = decode:decode_type(encode:encode_type(2147483647, varint), varint),
+    {<<>>, #packet_records:varint{varint = -1}} = decode:decode_type(encode:encode_type(-1, varint), varint),
+    {<<>>, #packet_records:varint{varint = -2147483648}} = decode:decode_type(encode:encode_type(-2147483648, varint), varint).
 
 
 varlong_test() ->
-    {<<>>, #varlong{varlong = 0}} = decode:decode_type(encode:encode_type(0, varlong), varlong),
-    {<<>>, #varlong{varlong = 128}} = decode:decode_type(encode:encode_type(128, varlong), varlong),
-    {<<>>, #varlong{varlong = 300}} = decode:decode_type(encode:encode_type(300, varlong), varlong),
-    {<<>>, #varlong{varlong = 2147483647}} = decode:decode_type(encode:encode_type(2147483647, varlong), varlong),
-    {<<>>, #varlong{varlong = 9223372036854775807}} = decode:decode_type(encode:encode_type(9223372036854775807, varlong), varlong),
-    {<<>>, #varlong{varlong = -1}} = decode:decode_type(encode:encode_type(-1, varlong), varlong),
-    {<<>>, #varlong{varlong = -9223372036854775808}} = decode:decode_type(encode:encode_type(-9223372036854775808, varlong), varlong).
+    {<<>>, #packet_records:varlong{varlong = 0}} = decode:decode_type(encode:encode_type(0, varlong), varlong),
+    {<<>>, #packet_records:varlong{varlong = 128}} = decode:decode_type(encode:encode_type(128, varlong), varlong),
+    {<<>>, #packet_records:varlong{varlong = 300}} = decode:decode_type(encode:encode_type(300, varlong), varlong),
+    {<<>>, #packet_records:varlong{varlong = 2147483647}} = decode:decode_type(encode:encode_type(2147483647, varlong), varlong),
+    {<<>>, #packet_records:varlong{varlong = 9223372036854775807}} = decode:decode_type(encode:encode_type(9223372036854775807, varlong), varlong),
+    {<<>>, #packet_records:varlong{varlong = -1}} = decode:decode_type(encode:encode_type(-1, varlong), varlong),
+    {<<>>, #packet_records:varlong{varlong = -9223372036854775808}} = decode:decode_type(encode:encode_type(-9223372036854775808, varlong), varlong).
 
 identifier_test() ->
     Str = "minecraft:diamond",
     Encoded = encode:encode_type(Str, identifier),
-    {<<>>, #identifier{identifier = Decoded}} = decode:decode_type(Encoded, identifier),
+    {<<>>, #packet_records:identifier{identifier = Decoded}} = decode:decode_type(Encoded, identifier),
     ?assertEqual(Str, Decoded).
 
 position_test() ->
     Pos = {100, -200, 50},
     Encoded = encode:encode_type(Pos, position),
-    {<<>>, #position{x = X, z = Z, y = Y}} = decode:decode_type(Encoded, position),
+    {<<>>, #packet_records:position{x = X, z = Z, y = Y}} = decode:decode_type(Encoded, position),
     ?assertEqual(Pos, {X, Z, Y}).
 
 angle_test() ->
-    Angle = 45,
+    Angle = 45.0,
     Encoded = encode:encode_type(Angle, angle),
-    {<<>>, #angle{angle = Decoded}} = decode:decode_type(Encoded, angle),
-    ?assertEqual(Angle, Decoded).
+    {<<>>, #packet_records:angle{angle = Decoded}} = decode:decode_type(Encoded, angle),
+    ?assertEqual(Angle, Decoded),
+    AngleNeg = -180.0,
+    EncodedNeg = encode:encode_type(AngleNeg, angle),
+    {<<>>, #packet_records:angle{angle = DecodedNeg}} = decode:decode_type(EncodedNeg, angle),
+    ?assertEqual(AngleNeg, DecodedNeg).
 
 uuid_test() ->
     UUID = <<1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16>>,
     Encoded = encode:encode_type(UUID, uuid),
-    {<<>>, #uuid{uuid = Decoded}} = decode:decode_type(Encoded, uuid),
+    {<<>>, #packet_records:uuid{uuid = Decoded}} = decode:decode_type(Encoded, uuid),
     ?assertEqual(UUID, Decoded).
 
 bitset_test() ->
     Val1 = -1,
     Encoded1 = encode:encode_type(Val1, bitset),
-    {<<>>, #bitset{bitset = Decoded1}} = decode:decode_type(Encoded1, bitset),
+    {<<>>, #packet_records:bitset{bitset = Decoded1}} = decode:decode_type(Encoded1, bitset),
     ?assertEqual(Val1, Decoded1),
     Val2 = 256,
     Encoded2 = encode:encode_type(Val2, bitset),
-    {<<>>, #bitset{bitset = Decoded2}} = decode:decode_type(Encoded2, bitset),
+    {<<>>, #packet_records:bitset{bitset = Decoded2}} = decode:decode_type(Encoded2, bitset),
     ?assertEqual(Val2, Decoded2).
 
 fixed_bitset_test() ->
     Val1 = -1,
     Encoded1 = encode:encode_type(Val1, fixed_bitset),
-    {<<>>, #fixed_bitset{fixed_bitset = Decoded1}} = decode:decode_type(Encoded1, fixed_bitset),
+    {<<>>, #packet_records:fixed_bitset{fixed_bitset = Decoded1}} = decode:decode_type(Encoded1, fixed_bitset),
     ?assertEqual(Val1, Decoded1),
     Val2 = 256,
     Encoded2 = encode:encode_type(Val2, fixed_bitset),
-    {<<>>, #fixed_bitset{fixed_bitset = Decoded2}} = decode:decode_type(Encoded2, fixed_bitset),
+    {<<>>, #packet_records:fixed_bitset{fixed_bitset = Decoded2}} = decode:decode_type(Encoded2, fixed_bitset),
     ?assertEqual(Val2, Decoded2).
 
 optional_test() ->
     EncPresent = encode:encode_type(42, {optional, int, true}),
-    ?assertEqual({<<>>, #optional{some = some, optional = #int{int = 42}}}, decode:decode_type(EncPresent, {optional, int, true})),
+    ?assertEqual({<<>>, #packet_records:optional{some = some, optional = #packet_records:int{int = 42}}}, decode:decode_type(EncPresent, {optional, int, true})),
 
     EncAbsent = encode:encode_type(42, {optional, int, false}),
-    ?assertEqual({<<>>, #optional{some = none, optional = none}}, decode:decode_type(EncAbsent, {optional, int, false})),
+    ?assertEqual({<<>>, #packet_records:optional{some = none, optional = none}}, decode:decode_type(EncAbsent, {optional, int, false})),
 
     EncTaggedSome = encode:encode_type({some, "hello"}, {optional, string, true}),
-    ?assertEqual({<<>>, #optional{some = some, optional = #string{string = "hello"}}}, decode:decode_type(EncTaggedSome, {optional, string, true})),
+    ?assertEqual({<<>>, #packet_records:optional{some = some, optional = #packet_records:string{string = "hello"}}}, decode:decode_type(EncTaggedSome, {optional, string, true})),
 
     EncTaggedNone = encode:encode_type(none, {optional, string, false}),
-    ?assertEqual({<<>>, #optional{some = none, optional = none}}, decode:decode_type(EncTaggedNone, {optional, string, false})).
+    ?assertEqual({<<>>, #packet_records:optional{some = none, optional = none}}, decode:decode_type(EncTaggedNone, {optional, string, false})).
 
 prefixed_optional_test() ->
     EncPresent = encode:encode_type({some, 42}, {optional, int}),
-    ?assertEqual({<<>>, #prefixed_optional{some = some, prefixed_optional = #int{int = 42}}}, decode:decode_type(EncPresent, {optional, int})),
+    ?assertEqual({<<>>, #packet_records:prefixed_optional{some = some, prefixed_optional = #packet_records:int{int = 42}}}, decode:decode_type(EncPresent, {optional, int})),
 
     EncAbsent = encode:encode_type(none, {optional, int}),
-    ?assertEqual({<<>>, #prefixed_optional{some = none, prefixed_optional = none}}, decode:decode_type(EncAbsent, {optional, int})),
+    ?assertEqual({<<>>, #packet_records:prefixed_optional{some = none, prefixed_optional = none}}, decode:decode_type(EncAbsent, {optional, int})),
 
     EncVal = encode:encode_type("hello", {optional, string}),
-    ?assertEqual({<<>>, #prefixed_optional{some = some, prefixed_optional = #string{string = "hello"}}}, decode:decode_type(EncVal, {optional, string})).
+    ?assertEqual({<<>>, #packet_records:prefixed_optional{some = some, prefixed_optional = #packet_records:string{string = "hello"}}}, decode:decode_type(EncVal, {optional, string})).
 
 id_or_x_test() ->
     IdRef = {id, 5},
     Enc1 = encode:encode_type(IdRef, {id_or_x, string}),
-    ?assertEqual({<<>>, #id_or_x{id_or_x = 5}}, decode:decode_type(Enc1, {id_or_x, string})),
+    ?assertEqual({<<>>, #packet_records:id_or_x{id_or_x = 5}}, decode:decode_type(Enc1, {id_or_x, string})),
 
     InlineVal = {val, "hello"},
     Enc2 = encode:encode_type(InlineVal, {id_or_x, string}),
-    ?assertEqual({<<>>, #id_or_x{id_or_x = #string{string = "hello"}}}, decode:decode_type(Enc2, {id_or_x, string})),
+    ?assertEqual({<<>>, #packet_records:id_or_x{id_or_x = #packet_records:string{string = "hello"}}}, decode:decode_type(Enc2, {id_or_x, string})),
 
     RawVal = "hello",
     Enc3 = encode:encode_type(RawVal, {id_or_x, string}),
-    ?assertEqual({<<>>, #id_or_x{id_or_x = #string{string = "hello"}}}, decode:decode_type(Enc3, {id_or_x, string})),
+    ?assertEqual({<<>>, #packet_records:id_or_x{id_or_x = #packet_records:string{string = "hello"}}}, decode:decode_type(Enc3, {id_or_x, string})),
 
     IntVal = {val, 12345},
     Enc4 = encode:encode_type(IntVal, {id_or_x, int}),
-    ?assertEqual({<<>>, #id_or_x{id_or_x = #int{int = 12345}}}, decode:decode_type(Enc4, {id_or_x, int})).
+    ?assertEqual({<<>>, #packet_records:id_or_x{id_or_x = #packet_records:int{int = 12345}}}, decode:decode_type(Enc4, {id_or_x, int})).
 
 id_set_test() ->
     TagVal = "minecraft:planks",
     EncTag = encode:encode_type(TagVal, id_set),
-    ?assertEqual({<<>>, #id_set{id_set = TagVal}}, decode:decode_type(EncTag, id_set)),
+    ?assertEqual({<<>>, #packet_records:id_set{id_set = TagVal}}, decode:decode_type(EncTag, id_set)),
 
     IDsVal = [10, 20, 30, 40],
     EncIDs = encode:encode_type(IDsVal, id_set),
-    ?assertEqual({<<>>, #id_set{id_set = [10, 20, 30, 40]}}, decode:decode_type(EncIDs, id_set)),
+    ?assertEqual({<<>>, #packet_records:id_set{id_set = [10, 20, 30, 40]}}, decode:decode_type(EncIDs, id_set)),
 
     EmptyIDs = [],
     EncEmpty = encode:encode_type(EmptyIDs, id_set),
-    ?assertEqual({<<>>, #id_set{id_set = []}}, decode:decode_type(EncEmpty, id_set)).
+    ?assertEqual({<<>>, #packet_records:id_set{id_set = []}}, decode:decode_type(EncEmpty, id_set)).
 
 array_test() ->
     ListInt = [10, 20, 30, 40],
     EncodedInt = encode:encode_type(ListInt, {array, int}),
-    ?assertEqual({<<>>, #array{array = [#int{int = 10}, #int{int = 20}, #int{int = 30}, #int{int = 40}]}}, decode:decode_type(EncodedInt, {array, 4, int})),
+    ?assertEqual({<<>>, #packet_records:array{array = [#packet_records:int{int = 10}, #packet_records:int{int = 20}, #packet_records:int{int = 30}, #packet_records:int{int = 40}]}}, decode:decode_type(EncodedInt, {array, 4, int})),
 
     ListStr = ["foo", "bar", "baz"],
     EncodedStr = encode:encode_type(ListStr, {array, string}),
-    ?assertEqual({<<>>, #array{array = [#string{string = "foo"}, #string{string = "bar"}, #string{string = "baz"}]}}, decode:decode_type(EncodedStr, {array, 3, string})),
+    ?assertEqual({<<>>, #packet_records:array{array = [#packet_records:string{string = "foo"}, #packet_records:string{string = "bar"}, #packet_records:string{string = "baz"}]}}, decode:decode_type(EncodedStr, {array, 3, string})),
 
     EmptyList = [],
     EncodedEmpty = encode:encode_type(EmptyList, {array, int}),
-    ?assertEqual({<<>>, #array{array = []}}, decode:decode_type(EncodedEmpty, {array, 0, int})).
+    ?assertEqual({<<>>, #packet_records:array{array = []}}, decode:decode_type(EncodedEmpty, {array, 0, int})).
 
 prefixed_array_test() ->
     ListInt = [10, 20, 30, 40],
     EncodedInt = encode:encode_type(ListInt, {prefixed_array, int}),
-    ?assertEqual({<<>>, #prefixed_array{prefixed_array = [#int{int = 10}, #int{int = 20}, #int{int = 30}, #int{int = 40}]}}, decode:decode_type(EncodedInt, {prefixed_array, int})),
+    ?assertEqual({<<>>, #packet_records:prefixed_array{prefixed_array = [#packet_records:int{int = 10}, #packet_records:int{int = 20}, #packet_records:int{int = 30}, #packet_records:int{int = 40}]}}, decode:decode_type(EncodedInt, {prefixed_array, int})),
 
     ListStr = ["foo", "bar", "baz"],
     EncodedStr = encode:encode_type(ListStr, {prefixed_array, string}),
-    ?assertEqual({<<>>, #prefixed_array{prefixed_array = [#string{string = "foo"}, #string{string = "bar"}, #string{string = "baz"}]}}, decode:decode_type(EncodedStr, {prefixed_array, string})),
+    ?assertEqual({<<>>, #packet_records:prefixed_array{prefixed_array = [#packet_records:string{string = "foo"}, #packet_records:string{string = "bar"}, #packet_records:string{string = "baz"}]}}, decode:decode_type(EncodedStr, {prefixed_array, string})),
 
     EmptyList = [],
     EncodedEmpty = encode:encode_type(EmptyList, {prefixed_array, int}),
-    ?assertEqual({<<>>, #prefixed_array{prefixed_array = []}}, decode:decode_type(EncodedEmpty, {prefixed_array, int})),
+    ?assertEqual({<<>>, #packet_records:prefixed_array{prefixed_array = []}}, decode:decode_type(EncodedEmpty, {prefixed_array, int})),
 
     ShortPrefixedList = [100, 200],
     EncodedShortPrefixed = encode:encode_type(ShortPrefixedList, {prefixed_array, short, int}),
-    ?assertEqual({<<>>, #prefixed_array{prefixed_array = [#int{int = 100}, #int{int = 200}]}}, decode:decode_type(EncodedShortPrefixed, {prefixed_array, short, int})).
+    ?assertEqual({<<>>, #packet_records:prefixed_array{prefixed_array = [#packet_records:int{int = 100}, #packet_records:int{int = 200}]}}, decode:decode_type(EncodedShortPrefixed, {prefixed_array, short, int})).
 
 enum_test() ->
     Val = 42,
-    ?assertEqual({<<>>, #enum{enum = Val}}, decode:decode_type(encode:encode_type(Val, enum), enum)),
-    ?assertEqual({<<>>, #enum{enum = Val}}, decode:decode_type(encode:encode_type(Val, {enum, varint}), {enum, varint})),
-    ?assertEqual({<<>>, #enum{enum = Val}}, decode:decode_type(encode:encode_type(Val, {enum, byte}), {enum, byte})),
-    ?assertEqual({<<>>, #enum{enum = Val}}, decode:decode_type(encode:encode_type(Val, {enum, int}), {enum, int})),
+    ?assertEqual({<<>>, #packet_records:enum{enum = Val}}, decode:decode_type(encode:encode_type(Val, enum), enum)),
+    ?assertEqual({<<>>, #packet_records:enum{enum = Val}}, decode:decode_type(encode:encode_type(Val, {enum, varint}), {enum, varint})),
+    ?assertEqual({<<>>, #packet_records:enum{enum = Val}}, decode:decode_type(encode:encode_type(Val, {enum, byte}), {enum, byte})),
+    ?assertEqual({<<>>, #packet_records:enum{enum = Val}}, decode:decode_type(encode:encode_type(Val, {enum, int}), {enum, int})),
 
     EnumList = [north, south, east, west],
-    ?assertEqual({<<>>, #enum{enum = south}}, decode:decode_type(encode:encode_type(south, {enum, EnumList}), {enum, EnumList})),
-    ?assertEqual({<<>>, #enum{enum = west}}, decode:decode_type(encode:encode_type(west, {enum, byte, EnumList}), {enum, byte, EnumList})).
+    ?assertEqual({<<>>, #packet_records:enum{enum = south}}, decode:decode_type(encode:encode_type(south, {enum, EnumList}), {enum, EnumList})),
+    ?assertEqual({<<>>, #packet_records:enum{enum = west}}, decode:decode_type(encode:encode_type(west, {enum, byte, EnumList}), {enum, byte, EnumList})).
 
 byte_array_test() ->
     Bytes = <<"some random binary data">>,
-    ?assertEqual({<<>>, #byte_array{byte_array = Bytes}}, decode:decode_type(encode:encode_type(Bytes, byte_array), byte_array)),
-    ?assertEqual({<<>>, #byte_array{byte_array = Bytes}}, decode:decode_type(encode:encode_type(Bytes, {byte_array, byte_size(Bytes)}), {byte_array, byte_size(Bytes)})),
-    ?assertEqual({<<>>, #byte_array{byte_array = Bytes}}, decode:decode_type(encode:encode_type(Bytes, {byte_array, varint}), {byte_array, varint})),
-    ?assertEqual({<<>>, #byte_array{byte_array = Bytes}}, decode:decode_type(encode:encode_type(Bytes, {byte_array, short}), {byte_array, short})),
+    ?assertEqual({<<>>, #packet_records:byte_array{byte_array = Bytes}}, decode:decode_type(encode:encode_type(Bytes, byte_array), byte_array)),
+    ?assertEqual({<<>>, #packet_records:byte_array{byte_array = Bytes}}, decode:decode_type(encode:encode_type(Bytes, {byte_array, byte_size(Bytes)}), {byte_array, byte_size(Bytes)})),
+    ?assertEqual({<<>>, #packet_records:byte_array{byte_array = Bytes}}, decode:decode_type(encode:encode_type(Bytes, {byte_array, varint}), {byte_array, varint})),
+    ?assertEqual({<<>>, #packet_records:byte_array{byte_array = Bytes}}, decode:decode_type(encode:encode_type(Bytes, {byte_array, short}), {byte_array, short})),
     Str = "string data",
-    ?assertEqual({<<>>, #byte_array{byte_array = list_to_binary(Str)}}, decode:decode_type(encode:encode_type(Str, {byte_array, varint}), {byte_array, varint})).
+    ?assertEqual({<<>>, #packet_records:byte_array{byte_array = list_to_binary(Str)}}, decode:decode_type(encode:encode_type(Str, {byte_array, varint}), {byte_array, varint})).
 
 slot_test() ->
     %% Empty slot
-    {<<>>, #slot{item_count = 0, itemID = undefined, components_to_add = [], components_to_remove = []}} = decode:decode_type(encode:encode_type(empty, slot), slot),
-    {<<>>, #slot{item_count = 0, itemID = undefined, components_to_add = [], components_to_remove = []}} = decode:decode_type(encode:encode_type(#slot{item_count = 0}, slot), slot),
+    {<<>>, #packet_records:slot{item_count = 0, itemID = undefined, components_to_add = [], components_to_remove = []}} = decode:decode_type(encode:encode_type(empty, slot), slot),
+    {<<>>, #packet_records:slot{item_count = 0, itemID = undefined, components_to_add = [], components_to_remove = []}} = decode:decode_type(encode:encode_type(#packet_records:slot{item_count = 0}, slot), slot),
     %% Non-empty, no components
     Slot1 = {3, 42, [], []},
-    {<<>>, #slot{item_count = 3, itemID = 42, components_to_add = [], components_to_remove = []}} = decode:decode_type(encode:encode_type(Slot1, slot), slot),
+    {<<>>, #packet_records:slot{item_count = 3, itemID = 42, components_to_add = [], components_to_remove = []}} = decode:decode_type(encode:encode_type(Slot1, slot), slot),
     %% Multiple add and remove components using records
     AddComps = [
-        {3, #damage{type = 'minecraft:damage', damage = 15}},
-        {4, #unbreakable{type = 'minecraft:unbreakable'}},
-        {1, #max_stack_size{type = 'minecraft:max_stack_size', max_stack_size = 16}}
+        {3, #component_records:damage{type = 'minecraft:damage', damage = 15}},
+        {4, #component_records:unbreakable{type = 'minecraft:unbreakable'}},
+        {1, #component_records:max_stack_size{type = 'minecraft:max_stack_size', max_stack_size = 16}}
     ],
     RemoveComps = [5, 9],
-    Slot2 = #slot{item_count = 1, itemID = 7, components_to_add = AddComps, components_to_remove = RemoveComps},
+    Slot2 = #packet_records:slot{item_count = 1, itemID = 7, components_to_add = AddComps, components_to_remove = RemoveComps},
     {<<>>, Slot2} = decode:decode_type(encode:encode_type(Slot2, slot), slot),
     %% Tuple form input
     Slot3 = {1, 7, AddComps, RemoveComps},
@@ -253,32 +259,32 @@ slot_test() ->
 
 hashed_slot_test() ->
     %% Empty hashed slot
-    {<<>>, #hashed_slot{item_count = 0, itemID = undefined, components_to_add = [], components_to_remove = []}} = decode:decode_type(encode:encode_type(empty, hashed_slot), hashed_slot),
+    {<<>>, #packet_records:hashed_slot{item_count = 0, itemID = undefined, components_to_add = [], components_to_remove = []}} = decode:decode_type(encode:encode_type(empty, hashed_slot), hashed_slot),
     %% Non-empty, no components
     HSlot1 = {5, 1, [], []},
-    {<<>>, #hashed_slot{item_count = 1, itemID = 5, components_to_add = [], components_to_remove = []}} = decode:decode_type(encode:encode_type(HSlot1, hashed_slot), hashed_slot),
+    {<<>>, #packet_records:hashed_slot{item_count = 1, itemID = 5, components_to_add = [], components_to_remove = []}} = decode:decode_type(encode:encode_type(HSlot1, hashed_slot), hashed_slot),
     %% Multiple add and remove components; Hash values include a negative (testing sign)
     HSlot2 = {10, 3, [{2, 99999}, {7, -1}], [4, 8]},
-    {<<>>, #hashed_slot{item_count = 3, itemID = 10, components_to_add = [{2, 99999}, {7, -1}], components_to_remove = [4, 8]}} = decode:decode_type(encode:encode_type(HSlot2, hashed_slot), hashed_slot).
+    {<<>>, #packet_records:hashed_slot{item_count = 3, itemID = 10, components_to_add = [{2, 99999}, {7, -1}], components_to_remove = [4, 8]}} = decode:decode_type(encode:encode_type(HSlot2, hashed_slot), hashed_slot).
 
 sound_event_test() ->
     %% Fixed range present (true)
     Sound1 = {"minecraft:entity.experience_orb.pickup", true, 16.0},
     Encoded1 = encode:encode_type(Sound1, sound_event),
     {<<>>, Decoded1} = decode:decode_type(Encoded1, sound_event),
-    ?assertEqual(#sound_event{sound_name = "minecraft:entity.experience_orb.pickup", has_fixed_value = true, fixed_range = 16.0}, Decoded1),
+    ?assertEqual(#packet_records:sound_event{sound_name = "minecraft:entity.experience_orb.pickup", has_fixed_value = true, fixed_range = 16.0}, Decoded1),
 
     %% Fixed range absent (false with undefined)
     Sound2 = {"minecraft:entity.pig.ambient", false, undefined},
     Encoded2 = encode:encode_type(Sound2, sound_event),
     {<<>>, Decoded2} = decode:decode_type(Encoded2, sound_event),
-    ?assertEqual(#sound_event{sound_name = "minecraft:entity.pig.ambient", has_fixed_value = false, fixed_range = undefined}, Decoded2),
+    ?assertEqual(#packet_records:sound_event{sound_name = "minecraft:entity.pig.ambient", has_fixed_value = false, fixed_range = undefined}, Decoded2),
 
     %% 2-tuple input format {SoundName, false}
     Sound3 = {"minecraft:ui.button.click", false},
     Encoded3 = encode:encode_type(Sound3, sound_event),
     {<<>>, Decoded3} = decode:decode_type(Encoded3, sound_event),
-    ?assertEqual(#sound_event{sound_name = "minecraft:ui.button.click", has_fixed_value = false, fixed_range = undefined}, Decoded3).
+    ?assertEqual(#packet_records:sound_event{sound_name = "minecraft:ui.button.click", has_fixed_value = false, fixed_range = undefined}, Decoded3).
 
 teleport_flags_test() ->
     %% Test map input
@@ -295,12 +301,12 @@ teleport_flags_test() ->
     },
     EncodedMap = encode:encode_type(MapInput, teleport_flags),
     {<<>>, DecodedMap} = decode:decode_type(EncodedMap, teleport_flags),
-    ?assertEqual(#teleport_flags{flagsmap = MapInput}, DecodedMap),
+    ?assertEqual(#packet_records:teleport_flags{flagsmap = MapInput}, DecodedMap),
 
     %% Test list input
     ListInput = [relative_x, relative_pitch, rotate_velocity],
     EncodedList = encode:encode_type(ListInput, teleport_flags),
-    {<<>>, #teleport_flags{flagsmap = DecodedListMap}} = decode:decode_type(EncodedList, teleport_flags),
+    {<<>>, #packet_records:teleport_flags{flagsmap = DecodedListMap}} = decode:decode_type(EncodedList, teleport_flags),
     ?assertEqual(true, maps:get(relative_x, DecodedListMap)),
     ?assertEqual(false, maps:get(relative_y, DecodedListMap)),
     ?assertEqual(true, maps:get(relative_pitch, DecodedListMap)),
@@ -309,63 +315,63 @@ teleport_flags_test() ->
     %% Test integer bitfield input
     IntInput = 16#0105,
     EncodedInt = encode:encode_type(IntInput, teleport_flags),
-    {<<>>, #teleport_flags{flagsmap = DecodedIntMap}} = decode:decode_type(EncodedInt, teleport_flags),
+    {<<>>, #packet_records:teleport_flags{flagsmap = DecodedIntMap}} = decode:decode_type(EncodedInt, teleport_flags),
     ?assertEqual(true, maps:get(relative_x, DecodedIntMap)),
     ?assertEqual(true, maps:get(relative_z, DecodedIntMap)),
     ?assertEqual(true, maps:get(rotate_velocity, DecodedIntMap)).
 
 slot_display_test() ->
     %% 0. empty
-    Empty = #empty{type = 'minecraft:empty'},
+    Empty = #packet_records:empty{type = 'minecraft:empty'},
     ?assertEqual({<<>>, Empty}, decode:decode_type(encode:encode_type(Empty, slot_display), slot_display)),
 
     %% 1. any_fuel
-    Fuel = #any_fuel{type = 'minecraft:any_fuel'},
+    Fuel = #packet_records:any_fuel{type = 'minecraft:any_fuel'},
     ?assertEqual({<<>>, Fuel}, decode:decode_type(encode:encode_type(Fuel, slot_display), slot_display)),
 
     %% 2. with_any_potion
-    Potion = #with_any_potion{type = 'minecraft:with_any_potion', base = #item{type = 'minecraft:item', item_type = 10}},
+    Potion = #packet_records:with_any_potion{type = 'minecraft:with_any_potion', base = #packet_records:item{type = 'minecraft:item', item_type = 10}},
     ?assertEqual({<<>>, Potion}, decode:decode_type(encode:encode_type(Potion, slot_display), slot_display)),
 
     %% 3. only_with_component
-    Comp = #only_with_component{type = 'minecraft:only_with_component', base = #item{type = 'minecraft:item', item_type = 1}, component_type_id = 5},
+    Comp = #packet_records:only_with_component{type = 'minecraft:only_with_component', base = #packet_records:item{type = 'minecraft:item', item_type = 1}, component_type_id = 5},
     ?assertEqual({<<>>, Comp}, decode:decode_type(encode:encode_type(Comp, slot_display), slot_display)),
 
     %% 4. item
-    Item = #item{type = 'minecraft:item', item_type = 42},
+    Item = #packet_records:item{type = 'minecraft:item', item_type = 42},
     ?assertEqual({<<>>, Item}, decode:decode_type(encode:encode_type(Item, slot_display), slot_display)),
 
     %% 5. item_stack
     SlotVal = {1, 20, [], []},
-    ItemStack = #item_stack{type = 'minecraft:item_stack', item_stack = SlotVal},
-    ExpectedItemStack = #item_stack{type = 'minecraft:item_stack', item_stack = #slot{item_count = 1, itemID = 20, components_to_add = [], components_to_remove = []}},
+    ItemStack = #packet_records:item_stack{type = 'minecraft:item_stack', item_stack = SlotVal},
+    ExpectedItemStack = #packet_records:item_stack{type = 'minecraft:item_stack', item_stack = #packet_records:slot{item_count = 1, itemID = 20, components_to_add = [], components_to_remove = []}},
     ?assertEqual({<<>>, ExpectedItemStack}, decode:decode_type(encode:encode_type(ItemStack, slot_display), slot_display)),
 
     %% 6. tag
-    Tag = #tag{type = 'minecraft:tag', tag = "minecraft:planks"},
+    Tag = #packet_records:tag{type = 'minecraft:tag', tag = "minecraft:planks"},
     ?assertEqual({<<>>, Tag}, decode:decode_type(encode:encode_type(Tag, slot_display), slot_display)),
 
     %% 7. dyed
-    Dyed = #dyed{type = 'minecraft:dyed', dye = #item{type = 'minecraft:item', item_type = 2}, target = #item{type = 'minecraft:item', item_type = 3}},
+    Dyed = #packet_records:dyed{type = 'minecraft:dyed', dye = #packet_records:item{type = 'minecraft:item', item_type = 2}, target = #packet_records:item{type = 'minecraft:item', item_type = 3}},
     ?assertEqual({<<>>, Dyed}, decode:decode_type(encode:encode_type(Dyed, slot_display), slot_display)),
 
     %% 8. smithing_trim
-    Trim = #smithing_trim{type = 'minecraft:smithing_trim', base = Item, material = #item{type = 'minecraft:item', item_type = 4}, pattern = 100},
+    Trim = #packet_records:smithing_trim{type = 'minecraft:smithing_trim', base = Item, material = #packet_records:item{type = 'minecraft:item', item_type = 4}, pattern = 100},
     ?assertEqual({<<>>, Trim}, decode:decode_type(encode:encode_type(Trim, slot_display), slot_display)),
 
     %% 9. with_remainder
-    Rem = #with_remainder{type = 'minecraft:with_remainder', ingredient = Item, remainder = Empty},
+    Rem = #packet_records:with_remainder{type = 'minecraft:with_remainder', ingredient = Item, remainder = Empty},
     ?assertEqual({<<>>, Rem}, decode:decode_type(encode:encode_type(Rem, slot_display), slot_display)),
 
     %% 10. composite
-    CompDisplay = #composite{type = 'minecraft:composite', options_count = 2, options = [Item, Tag]},
+    CompDisplay = #packet_records:composite{type = 'minecraft:composite', options_count = 2, options = [Item, Tag]},
     ?assertEqual({<<>>, CompDisplay}, decode:decode_type(encode:encode_type(CompDisplay, slot_display), slot_display)).
 
 recipe_display_test() ->
-    EmptySlot = #empty{type = 'minecraft:empty'},
-    ItemSlot = #item{type = 'minecraft:item', item_type = 10},
+    EmptySlot = #packet_records:empty{type = 'minecraft:empty'},
+    ItemSlot = #packet_records:item{type = 'minecraft:item', item_type = 10},
 
-    Shapeless = #crafting_shapeless{
+    Shapeless = #packet_records:crafting_shapeless{
         type = 'minecraft:crafting_shapeless',
         ingredients_count = 1,
         ingredients = [ItemSlot],
@@ -374,7 +380,7 @@ recipe_display_test() ->
     },
     ?assertEqual({<<>>, Shapeless}, decode:decode_type(encode:encode_type(Shapeless, recipe_display), recipe_display)),
 
-    Shaped = #crafting_shaped{
+    Shaped = #packet_records:crafting_shaped{
         type = 'minecraft:crafting_shaped',
         width = 2,
         height = 2,
@@ -385,7 +391,7 @@ recipe_display_test() ->
     },
     ?assertEqual({<<>>, Shaped}, decode:decode_type(encode:encode_type(Shaped, recipe_display), recipe_display)),
 
-    Furnace = #furnace{
+    Furnace = #packet_records:furnace{
         type = 'minecraft:furnace',
         ingredient = ItemSlot,
         fuel = EmptySlot,
@@ -395,15 +401,15 @@ recipe_display_test() ->
         experience = 0.35
     },
     {<<>>, DecodedFurnace} = decode:decode_type(encode:encode_type(Furnace, recipe_display), recipe_display),
-    ?assertEqual(Furnace#furnace.type, DecodedFurnace#furnace.type),
-    ?assertEqual(Furnace#furnace.ingredient, DecodedFurnace#furnace.ingredient),
-    ?assertEqual(Furnace#furnace.fuel, DecodedFurnace#furnace.fuel),
-    ?assertEqual(Furnace#furnace.result, DecodedFurnace#furnace.result),
-    ?assertEqual(Furnace#furnace.crafting_station, DecodedFurnace#furnace.crafting_station),
-    ?assertEqual(Furnace#furnace.cooking_time, DecodedFurnace#furnace.cooking_time),
-    ?assert(abs(Furnace#furnace.experience - DecodedFurnace#furnace.experience) < 0.0001),
+    ?assertEqual(Furnace#packet_records:furnace.type, DecodedFurnace#packet_records:furnace.type),
+    ?assertEqual(Furnace#packet_records:furnace.ingredient, DecodedFurnace#packet_records:furnace.ingredient),
+    ?assertEqual(Furnace#packet_records:furnace.fuel, DecodedFurnace#packet_records:furnace.fuel),
+    ?assertEqual(Furnace#packet_records:furnace.result, DecodedFurnace#packet_records:furnace.result),
+    ?assertEqual(Furnace#packet_records:furnace.crafting_station, DecodedFurnace#packet_records:furnace.crafting_station),
+    ?assertEqual(Furnace#packet_records:furnace.cooking_time, DecodedFurnace#packet_records:furnace.cooking_time),
+    ?assert(abs(Furnace#packet_records:furnace.experience - DecodedFurnace#packet_records:furnace.experience) < 0.0001),
 
-    Stonecutter = #stonecutter{
+    Stonecutter = #packet_records:stonecutter{
         type = 'minecraft:stonecutter',
         ingredient = ItemSlot,
         result = EmptySlot,
@@ -411,7 +417,7 @@ recipe_display_test() ->
     },
     ?assertEqual({<<>>, Stonecutter}, decode:decode_type(encode:encode_type(Stonecutter, recipe_display), recipe_display)),
 
-    Smithing = #smithing{
+    Smithing = #packet_records:smithing{
         type = 'minecraft:smithing',
         template = ItemSlot,
         base = ItemSlot,
@@ -427,8 +433,8 @@ either_x_or_y_test() ->
     ValY = {y, "test_string"},
     EncodedX = encode:encode_type(ValX, TypeSpec),
     EncodedY = encode:encode_type(ValY, TypeSpec),
-    ?assertEqual({<<>>, #either_x_or_y{x = #byte{byte = 123}, y = undefined}}, decode:decode_type(EncodedX, TypeSpec)),
-    ?assertEqual({<<>>, #either_x_or_y{x = undefined, y = #string{string = "test_string"}}}, decode:decode_type(EncodedY, TypeSpec)).
+    ?assertEqual({<<>>, #packet_records:either_x_or_y{x = #packet_records:byte{byte = 123}, y = undefined}}, decode:decode_type(EncodedX, TypeSpec)),
+    ?assertEqual({<<>>, #packet_records:either_x_or_y{x = undefined, y = #packet_records:string{string = "test_string"}}}, decode:decode_type(EncodedY, TypeSpec)).
 
 game_profile_test() ->
     UUID = <<1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16>>,
@@ -439,12 +445,12 @@ game_profile_test() ->
     ],
     Profile = {UUID, Username, Properties},
     Encoded = encode:encode_type(Profile, game_profile),
-    Expected = #game_profile{
+    Expected = #packet_records:game_profile{
         uuid = UUID,
         username = Username,
         properties = [
-            {"textures", "base64_texture_data", #prefixed_optional{some = some, prefixed_optional = #string{string = "sig_abc"}}},
-            {"cape", "cape_data", #prefixed_optional{some = none, prefixed_optional = none}}
+            {"textures", "base64_texture_data", #packet_records:prefixed_optional{some = some, prefixed_optional = #packet_records:string{string = "sig_abc"}}},
+            {"cape", "cape_data", #packet_records:prefixed_optional{some = none, prefixed_optional = none}}
         ]
     },
     ?assertEqual({<<>>, Expected}, decode:decode_type(Encoded, game_profile)).
@@ -455,8 +461,8 @@ resolvable_profile_roundtrip_test() ->
     PartialData = {0, {{some, "Steve"}, {some, UUID}, [{"textures", "base64_val", {some, "sig123"}}]}, {some, "minecraft:textures/skin1"}, none, none, {some, 0}},
     TypeSpecPartial = {resolvable_profile, true, false, false, true},
     EncodedPartial = encode:encode_type(PartialData, TypeSpecPartial),
-    ExpectedPartialProfile = {#prefixed_optional{some = some, prefixed_optional = #string{string = "Steve"}}, #prefixed_optional{some = some, prefixed_optional = #uuid{uuid = UUID}}, [{"textures", "base64_val", #prefixed_optional{some = some, prefixed_optional = #string{string = "sig123"}}}]},
-    ExpectedPartial = #resolvable_profile{profile_kind = 0, profile = ExpectedPartialProfile, body = #optional{some = some, optional = #identifier{identifier = "minecraft:textures/skin1"}}, cape = #optional{some = none, optional = none}, elytra = #optional{some = none, optional = none}, model = #optional{some = some, optional = #varint{varint = 0}}},
+    ExpectedPartialProfile = {#packet_records:prefixed_optional{some = some, prefixed_optional = #packet_records:string{string = "Steve"}}, #packet_records:prefixed_optional{some = some, prefixed_optional = #packet_records:uuid{uuid = UUID}}, [{"textures", "base64_val", #packet_records:prefixed_optional{some = some, prefixed_optional = #packet_records:string{string = "sig123"}}}]},
+    ExpectedPartial = #packet_records:resolvable_profile{profile_kind = 0, profile = ExpectedPartialProfile, body = #packet_records:optional{some = some, optional = #packet_records:identifier{identifier = "minecraft:textures/skin1"}}, cape = #packet_records:optional{some = none, optional = none}, elytra = #packet_records:optional{some = none, optional = none}, model = #packet_records:optional{some = some, optional = #packet_records:varint{varint = 0}}},
     ?assertEqual({<<>>, ExpectedPartial}, decode:decode_type(EncodedPartial, TypeSpecPartial)),
 
     %% Test Complete (ProfileKind = 1)
@@ -464,33 +470,33 @@ resolvable_profile_roundtrip_test() ->
     CompleteData = {1, GameProfile, none, {some, "minecraft:textures/cape1"}, none, none},
     TypeSpecComplete = {resolvable_profile, false, true, false, false},
     EncodedComplete = encode:encode_type(CompleteData, TypeSpecComplete),
-    ExpectedCompleteProfile = #game_profile{uuid = UUID, username = "Alex", properties = [{"textures", "val2", #prefixed_optional{some = none, prefixed_optional = none}}]},
-    ExpectedComplete = #resolvable_profile{profile_kind = 1, profile = ExpectedCompleteProfile, body = #optional{some = none, optional = none}, cape = #optional{some = some, optional = #identifier{identifier = "minecraft:textures/cape1"}}, elytra = #optional{some = none, optional = none}, model = #optional{some = none, optional = none}},
+    ExpectedCompleteProfile = #packet_records:game_profile{uuid = UUID, username = "Alex", properties = [{"textures", "val2", #packet_records:prefixed_optional{some = none, prefixed_optional = none}}]},
+    ExpectedComplete = #packet_records:resolvable_profile{profile_kind = 1, profile = ExpectedCompleteProfile, body = #packet_records:optional{some = none, optional = none}, cape = #packet_records:optional{some = some, optional = #packet_records:identifier{identifier = "minecraft:textures/cape1"}}, elytra = #packet_records:optional{some = none, optional = none}, model = #packet_records:optional{some = none, optional = none}},
     ?assertEqual({<<>>, ExpectedComplete}, decode:decode_type(EncodedComplete, TypeSpecComplete)).
 
 debug_subscription_event_test() ->
     Records = [
-        #dedicated_server_tick_time{type = dedicated_server_tick_time},
-        #bee{type = bee, hive_position = #prefixed_optional{some = some, prefixed_optional = #position{x=1,y=2,z=3}}, flower_position = #prefixed_optional{some = none, prefixed_optional = none}, travel_ticks = 100, blacklisted_hives = [#position{x=4,y=5,z=6}]},
-        #villager_brain{type = villager_brain, name = "villager", profession = "farmer", xp = 10, health = 20.0, max_health = 20.0, inventory = "", wants_golem = false, anger_level = 0, activities = ["work"], behaviors = [], memories = [], gossips = [], pois = [#position{x=1,y=2,z=3}], potential_pois = []},
-        #breeze{type = breeze, attack_target = #prefixed_optional{some = some, prefixed_optional = 5}, jump_target = #prefixed_optional{some = none, prefixed_optional = none}},
-        #goal_selector{type = goal_selector, priority = 1, is_running = true, name = "swim"},
-        #entity_path{type = entity_path, reached = true, next_block_index = 10, block_position = #position{x=10,y=20,z=30}, nodes = [{1,2,3, 1.0, 0.5, true, 0, 1}], target_nodes = [], open_set = [], closed_set = [], max_node_distance = 2.5},
-        #entity_block_intersection{type = entity_block_intersection, id = 2},
-        #bee_hive{type = bee_hive, hive_type = 5, occupant_count = 3, honey_level = 4, sedated = true},
-        #poi{type = poi, position = #position{x=10,y=20,z=30}, poi_type = 1, free_ticket_count = 2},
-        #redstone_wire_orientation{type = redstone_wire_orientation, id = 42},
-        #village_section{type = village_section},
-        #raid{type = raid, positions = [#position{x=1,y=1,z=1}, #position{x=2,y=2,z=2}]},
-        #structure{type = structure, structures = [{{0,0,0,20,20,20}, [{{0,0,0,10,10,10}, true}]}]},
-        #game_event_listener{type = game_event_listener, listener_radius = 8},
-        #neighbor_update{type = neighbor_update, position = #position{x=7,y=8,z=9}},
-        #game_event{type = game_event, event = 3, x = 1.5, y = 2.5, z = 3.5}
+        #packet_records:dedicated_server_tick_time{type = dedicated_server_tick_time},
+        #packet_records:bee{type = bee, hive_position = #packet_records:prefixed_optional{some = some, prefixed_optional = #packet_records:position{x=1,y=2,z=3}}, flower_position = #packet_records:prefixed_optional{some = none, prefixed_optional = none}, travel_ticks = 100, blacklisted_hives = [#packet_records:position{x=4,y=5,z=6}]},
+        #packet_records:villager_brain{type = villager_brain, name = "villager", profession = "farmer", xp = 10, health = 20.0, max_health = 20.0, inventory = "", wants_golem = false, anger_level = 0, activities = ["work"], behaviors = [], memories = [], gossips = [], pois = [#packet_records:position{x=1,y=2,z=3}], potential_pois = []},
+        #packet_records:breeze{type = breeze, attack_target = #packet_records:prefixed_optional{some = some, prefixed_optional = 5}, jump_target = #packet_records:prefixed_optional{some = none, prefixed_optional = none}},
+        #packet_records:goal_selector{type = goal_selector, priority = 1, is_running = true, name = "swim"},
+        #packet_records:entity_path{type = entity_path, reached = true, next_block_index = 10, block_position = #packet_records:position{x=10,y=20,z=30}, nodes = [{1,2,3, 1.0, 0.5, true, 0, 1}], target_nodes = [], open_set = [], closed_set = [], max_node_distance = 2.5},
+        #packet_records:entity_block_intersection{type = entity_block_intersection, id = 2},
+        #packet_records:bee_hive{type = bee_hive, hive_type = 5, occupant_count = 3, honey_level = 4, sedated = true},
+        #packet_records:poi{type = poi, position = #packet_records:position{x=10,y=20,z=30}, poi_type = 1, free_ticket_count = 2},
+        #packet_records:redstone_wire_orientation{type = redstone_wire_orientation, id = 42},
+        #packet_records:village_section{type = village_section},
+        #packet_records:raid{type = raid, positions = [#packet_records:position{x=1,y=1,z=1}, #packet_records:position{x=2,y=2,z=2}]},
+        #packet_records:structure{type = structure, structures = [{{0,0,0,20,20,20}, [{{0,0,0,10,10,10}, true}]}]},
+        #packet_records:game_event_listener{type = game_event_listener, listener_radius = 8},
+        #packet_records:neighbor_update{type = neighbor_update, position = #packet_records:position{x=7,y=8,z=9}},
+        #packet_records:game_event{type = game_event, event = 3, x = 1.5, y = 2.5, z = 3.5}
     ],
     lists:foreach(fun(Rec) ->
         Enc = encode:encode_type(Rec, debug_subscription_event),
         {<<>>, Dec} = decode:decode_type(Enc, debug_subscription_event),
-        ?assertMatch(#debug_subscription_event{}, Dec),
+        ?assertMatch(#packet_records:debug_subscription_event{}, Dec),
 
         Enc2 = encode:encode_type(Dec, debug_subscription_event),
         {<<>>, Dec2} = decode:decode_type(Enc2, debug_subscription_event),
@@ -498,44 +504,44 @@ debug_subscription_event_test() ->
     end, Records).
 
 debug_subscription_update_test() ->
-    Bee = #bee{type = bee, hive_position = {some, {1,2,3}}, flower_position = none, travel_ticks = 100, blacklisted_hives = [{4,5,6}]},
+    Bee = #packet_records:bee{type = bee, hive_position = {some, {1,2,3}}, flower_position = none, travel_ticks = 100, blacklisted_hives = [{4,5,6}]},
     %% Present update (using {some, Record})
     EncPresent = encode:encode_type({some, Bee}, debug_subscription_update),
-    {<<>>, #prefixed_optional{some = some, prefixed_optional = #bee{}}} = decode:decode_type(EncPresent, debug_subscription_update),
+    {<<>>, #packet_records:prefixed_optional{some = some, prefixed_optional = #packet_records:bee{}}} = decode:decode_type(EncPresent, debug_subscription_update),
 
     %% Present update (using {Type, {some, Record}})
     EncPresent2 = encode:encode_type({1, {some, Bee}}, debug_subscription_update),
-    {<<>>, #prefixed_optional{some = some, prefixed_optional = #bee{}}} = decode:decode_type(EncPresent2, debug_subscription_update),
+    {<<>>, #packet_records:prefixed_optional{some = some, prefixed_optional = #packet_records:bee{}}} = decode:decode_type(EncPresent2, debug_subscription_update),
 
     %% Absent update (using {Type, none})
     EncAbsent = encode:encode_type({1, none}, debug_subscription_update),
-    {<<>>, #prefixed_optional{some = none, prefixed_optional = none}} = decode:decode_type(EncAbsent, debug_subscription_update).
+    {<<>>, #packet_records:prefixed_optional{some = none, prefixed_optional = none}} = decode:decode_type(EncAbsent, debug_subscription_update).
 
 lp_vec3_test() ->
     TestVecs = [
-        #lp_vec3{x = 0.0, y = 0.0, z = 0.0},
-        #lp_vec3{x = 1.0, y = 0.0, z = -1.0},
-        #lp_vec3{x = 10.0, y = 0.2, z = -5.0},
-        #lp_vec3{x = 123457.0, y = 15.071, z = 0.0}
+        #packet_records:lp_vec3{x = 0.0, y = 0.0, z = 0.0},
+        #packet_records:lp_vec3{x = 1.0, y = 0.0, z = -1.0},
+        #packet_records:lp_vec3{x = 10.0, y = 0.2, z = -5.0},
+        #packet_records:lp_vec3{x = 123457.0, y = 15.071, z = 0.0}
     ],
-    lists:foreach(fun(#lp_vec3{x = X, y = Y, z = Z} = Vec) ->
+    lists:foreach(fun(#packet_records:lp_vec3{x = X, y = Y, z = Z} = Vec) ->
         Encoded = encode:encode_type(Vec, lp_vec3),
-        {<<>>, #lp_vec3{x = DecX, y = DecY, z = DecZ}} = decode:decode_type(Encoded, lp_vec3),
+        {<<>>, #packet_records:lp_vec3{x = DecX, y = DecY, z = DecZ}} = decode:decode_type(Encoded, lp_vec3),
         ?assert(abs(X - DecX) < 0.05),
         ?assert(abs(Y - DecY) < 0.05),
         ?assert(abs(Z - DecZ) < 0.05),
-        Encoded2 = encode:encode_type(#lp_vec3{x = DecX, y = DecY, z = DecZ}, lp_vec3),
+        Encoded2 = encode:encode_type(#packet_records:lp_vec3{x = DecX, y = DecY, z = DecZ}, lp_vec3),
         ?assertEqual(Encoded, Encoded2)
     end, TestVecs).
 
 seen_advancements_test() ->
-    Rec0 = #seen_advancements{action = 0, tab_id = "minecraft:story/root"},
+    Rec0 = #packet_records:seen_advancements{action = 0, tab_id = "minecraft:story/root"},
     Enc0 = encode:encode_type(Rec0, seen_advancements),
     {<<>>, Dec0} = decode:decode_type(Enc0, seen_advancements),
     Enc0_re = encode:encode_type(Dec0, seen_advancements),
     ?assertEqual(Enc0, Enc0_re),
 
-    Rec1 = #seen_advancements{action = 1, tab_id = none},
+    Rec1 = #packet_records:seen_advancements{action = 1, tab_id = none},
     Enc1 = encode:encode_type(Rec1, seen_advancements),
     {<<>>, Dec1} = decode:decode_type(Enc1, seen_advancements),
     Enc1_re = encode:encode_type(Dec1, seen_advancements),
@@ -544,12 +550,12 @@ seen_advancements_test() ->
 boss_bar_test() ->
     UUID = <<"1234567890123456">>,
     BossBars = [
-        #boss_bar{uuid = UUID, action = 0, title = "Ender Dragon", health = 0.75, color = 1, division = 2, flags = 5},
-        #boss_bar{uuid = UUID, action = 1},
-        #boss_bar{uuid = UUID, action = 2, health = 0.5},
-        #boss_bar{uuid = UUID, action = 3, title = "Wither"},
-        #boss_bar{uuid = UUID, action = 4, color = 3, division = 1},
-        #boss_bar{uuid = UUID, action = 5, flags = 3}
+        #packet_records:boss_bar{uuid = UUID, action = 0, title = "Ender Dragon", health = 0.75, color = 1, division = 2, flags = 5},
+        #packet_records:boss_bar{uuid = UUID, action = 1},
+        #packet_records:boss_bar{uuid = UUID, action = 2, health = 0.5},
+        #packet_records:boss_bar{uuid = UUID, action = 3, title = "Wither"},
+        #packet_records:boss_bar{uuid = UUID, action = 4, color = 3, division = 1},
+        #packet_records:boss_bar{uuid = UUID, action = 5, flags = 3}
     ],
     lists:foreach(fun(Rec) ->
         Enc = encode:encode_type(Rec, boss_bar),
@@ -562,31 +568,31 @@ boss_bar_test() ->
 node_test() ->
     Nodes = [
         %% Root Node
-        #node{flags = 0, children = [1, 2]},
+        #packet_records:node{flags = 0, children = [1, 2]},
         %% Literal Node
-        #node{flags = 1, children = [3], name = "gamemode"},
+        #packet_records:node{flags = 1, children = [3], name = "gamemode"},
         %% Argument Node with Entity parser (ID 6)
-        #node{flags = 2, children = [], name = "target", parser_id = 6, properties = 1},
+        #packet_records:node{flags = 2, children = [], name = "target", parser_id = 6, properties = 1},
         %% Argument Node with Float parser (ID 1) and Suggestions Type
-        #node{flags = 18, children = [], name = "amount", parser_id = 1, properties = {3, 0.0, 100.0}, suggestions_type = "minecraft:ask_server"},
+        #packet_records:node{flags = 18, children = [], name = "amount", parser_id = 1, properties = {3, 0.0, 100.0}, suggestions_type = "minecraft:ask_server"},
         %% Argument Node with Double parser (ID 2)
-        #node{flags = 2, children = [], name = "val", parser_id = 2, properties = {1, 1.5, none}},
+        #packet_records:node{flags = 2, children = [], name = "val", parser_id = 2, properties = {1, 1.5, none}},
         %% Argument Node with Integer parser (ID 3)
-        #node{flags = 2, children = [], name = "count", parser_id = 3, properties = {2, none, 10}},
+        #packet_records:node{flags = 2, children = [], name = "count", parser_id = 3, properties = {2, none, 10}},
         %% Argument Node with Long parser (ID 4)
-        #node{flags = 2, children = [], name = "ticks", parser_id = 4, properties = {0, none, none}},
+        #packet_records:node{flags = 2, children = [], name = "ticks", parser_id = 4, properties = {0, none, none}},
         %% Argument Node with String parser (ID 5)
-        #node{flags = 2, children = [], name = "msg", parser_id = 5, properties = 2},
+        #packet_records:node{flags = 2, children = [], name = "msg", parser_id = 5, properties = 2},
         %% Argument Node with Time parser (ID 23)
-        #node{flags = 2, children = [], name = "duration", parser_id = 23, properties = 20},
+        #packet_records:node{flags = 2, children = [], name = "duration", parser_id = 23, properties = 20},
         %% Argument Node with Resource tag parser (ID 24)
-        #node{flags = 2, children = [], name = "item", parser_id = 24, properties = "minecraft:item"},
+        #packet_records:node{flags = 2, children = [], name = "item", parser_id = 24, properties = "minecraft:item"},
         %% Argument Node with Score Holder parser (ID 34)
-        #node{flags = 2, children = [], name = "objective", parser_id = 34, properties = 0},
+        #packet_records:node{flags = 2, children = [], name = "objective", parser_id = 34, properties = 0},
         %% Redirect Node
-        #node{flags = 8, children = [], redirect_node = 4},
+        #packet_records:node{flags = 8, children = [], redirect_node = 4},
         %% Restricted Executable Literal Node (flags: 0x01 | 0x04 | 0x20 = 37)
-        #node{flags = 37, children = [], name = "admin"}
+        #packet_records:node{flags = 37, children = [], name = "admin"}
     ],
     lists:foreach(fun(Rec) ->
         Enc = encode:encode_type(Rec, node),
@@ -602,12 +608,12 @@ delete_chat_test() ->
     Sig256 = binary:copy(<<123:8>>, 256),
 
     %% Case 1: Message ID = 0, Signature is present (256 bytes)
-    Rec0 = #delete_chat{message_id = 0, signature = Sig256},
+    Rec0 = #packet_records:delete_chat{message_id = 0, signature = Sig256},
     Enc0 = encode:encode_type(Rec0, delete_chat),
     ?assertEqual(257, byte_size(Enc0)),
     {<<>>, Dec0} = decode:decode_type(Enc0, delete_chat),
-    ?assertEqual(#varint{varint = 0}, Dec0#delete_chat.message_id),
-    ?assertEqual(#optional{some = some, optional = #byte_array{byte_array = Sig256}}, Dec0#delete_chat.signature),
+    ?assertEqual(#packet_records:varint{varint = 0}, Dec0#packet_records:delete_chat.message_id),
+    ?assertEqual(#packet_records:optional{some = some, optional = #packet_records:byte_array{byte_array = Sig256}}, Dec0#packet_records:delete_chat.signature),
 
     %% Re-encode decoded record
     Enc0_re = encode:encode_type(Dec0, delete_chat),
@@ -616,12 +622,12 @@ delete_chat_test() ->
     ?assertEqual(Dec0, Dec0_re),
 
     %% Case 2: Message ID != 0 (e.g. 5), Signature is not present
-    Rec1 = #delete_chat{message_id = 5, signature = none},
+    Rec1 = #packet_records:delete_chat{message_id = 5, signature = none},
     Enc1 = encode:encode_type(Rec1, delete_chat),
     ?assertEqual(1, byte_size(Enc1)),
     {<<>>, Dec1} = decode:decode_type(Enc1, delete_chat),
-    ?assertEqual(#varint{varint = 5}, Dec1#delete_chat.message_id),
-    ?assertEqual(#optional{some = none, optional = none}, Dec1#delete_chat.signature),
+    ?assertEqual(#packet_records:varint{varint = 5}, Dec1#packet_records:delete_chat.message_id),
+    ?assertEqual(#packet_records:optional{some = none, optional = none}, Dec1#packet_records:delete_chat.signature),
 
     %% Re-encode decoded record
     Enc1_re = encode:encode_type(Dec1, delete_chat),
@@ -631,16 +637,16 @@ delete_chat_test() ->
 
 chat_type_test() ->
     NbtVal = [{tag_compound, "", []}],
-    Rec0 = #chat_type{
+    Rec0 = #packet_records:chat_type{
         translation_key = "chat.type.text",
         parameters = [sender, content],
         style = NbtVal
     },
     Enc0 = encode:encode_type(Rec0, chat_type),
     {<<>>, Dec0} = decode:decode_type(Enc0, chat_type),
-    ?assertEqual(#string{string = "chat.type.text"}, Dec0#chat_type.translation_key),
-    ?assertEqual(#prefixed_array{prefixed_array = [#enum{enum = sender}, #enum{enum = content}]}, Dec0#chat_type.parameters),
-    ?assertEqual(#nbt{nbt = NbtVal}, Dec0#chat_type.style),
+    ?assertEqual(#packet_records:string{string = "chat.type.text"}, Dec0#packet_records:chat_type.translation_key),
+    ?assertEqual(#packet_records:prefixed_array{prefixed_array = [#packet_records:enum{enum = sender}, #packet_records:enum{enum = content}]}, Dec0#packet_records:chat_type.parameters),
+    ?assertEqual(#packet_records:nbt{nbt = NbtVal}, Dec0#packet_records:chat_type.style),
 
     %% Re-encode decoded record
     Enc0_re = encode:encode_type(Dec0, chat_type),
@@ -652,9 +658,9 @@ chat_type_test() ->
     Rec1 = {"chat.type.emote", [sender, target, content], NbtVal},
     Enc1 = encode:encode_type(Rec1, chat_type),
     {<<>>, Dec1} = decode:decode_type(Enc1, chat_type),
-    ?assertEqual(#string{string = "chat.type.emote"}, Dec1#chat_type.translation_key),
-    ?assertEqual(#prefixed_array{prefixed_array = [#enum{enum = sender}, #enum{enum = target}, #enum{enum = content}]}, Dec1#chat_type.parameters),
-    ?assertEqual(#nbt{nbt = NbtVal}, Dec1#chat_type.style).
+    ?assertEqual(#packet_records:string{string = "chat.type.emote"}, Dec1#packet_records:chat_type.translation_key),
+    ?assertEqual(#packet_records:prefixed_array{prefixed_array = [#packet_records:enum{enum = sender}, #packet_records:enum{enum = target}, #packet_records:enum{enum = content}]}, Dec1#packet_records:chat_type.parameters),
+    ?assertEqual(#packet_records:nbt{nbt = NbtVal}, Dec1#packet_records:chat_type.style).
 
 player_info_update_test() ->
     UUID1 = <<"1234567890123456">>,
@@ -662,10 +668,10 @@ player_info_update_test() ->
 
     %% 1. Single action: Add Player (0x01)
     AddPlayerAction = {add_player, "PlayerOne", [{"textures", "val1", "sig1"}]},
-    Rec1 = #player_info_update{
+    Rec1 = #packet_records:player_info_update{
         actions = 16#01,
         players = [
-            #player_info_entry{uuid = UUID1, actions = [AddPlayerAction]}
+            #packet_records:player_info_entry{uuid = UUID1, actions = [AddPlayerAction]}
         ]
     },
     Enc1 = encode:encode_type(Rec1, player_info_update),
@@ -678,9 +684,9 @@ player_info_update_test() ->
     %% 2. Single action: Initialize Chat (0x02) with signature data
     ChatSessionSig = {UUID1, 1234567890, <<"pubkey">>, <<"keysig">>},
     InitChatAction = {initialize_chat, {some, ChatSessionSig}},
-    Rec2 = #player_info_update{
+    Rec2 = #packet_records:player_info_update{
         actions = 16#02,
-        players = [#player_info_entry{uuid = UUID1, actions = [InitChatAction]}]
+        players = [#packet_records:player_info_entry{uuid = UUID1, actions = [InitChatAction]}]
     },
     Enc2 = encode:encode_type(Rec2, player_info_update),
     {<<>>, Dec2} = decode:decode_type(Enc2, player_info_update),
@@ -691,9 +697,9 @@ player_info_update_test() ->
 
     %% 3. Single action: Update Game Mode (0x04)
     GameModeAction = {update_game_mode, 1}, % Creative
-    Rec3 = #player_info_update{
+    Rec3 = #packet_records:player_info_update{
         actions = 16#04,
-        players = [#player_info_entry{uuid = UUID1, actions = [GameModeAction]}]
+        players = [#packet_records:player_info_entry{uuid = UUID1, actions = [GameModeAction]}]
     },
     Enc3 = encode:encode_type(Rec3, player_info_update),
     {<<>>, Dec3} = decode:decode_type(Enc3, player_info_update),
@@ -704,9 +710,9 @@ player_info_update_test() ->
 
     %% 4. Single action: Update Listed (0x08)
     ListedAction = {update_listed, true},
-    Rec4 = #player_info_update{
+    Rec4 = #packet_records:player_info_update{
         actions = 16#08,
-        players = [#player_info_entry{uuid = UUID1, actions = [ListedAction]}]
+        players = [#packet_records:player_info_entry{uuid = UUID1, actions = [ListedAction]}]
     },
     Enc4 = encode:encode_type(Rec4, player_info_update),
     {<<>>, Dec4} = decode:decode_type(Enc4, player_info_update),
@@ -717,9 +723,9 @@ player_info_update_test() ->
 
     %% 5. Single action: Update Latency (0x10)
     LatencyAction = {update_latency, 42},
-    Rec5 = #player_info_update{
+    Rec5 = #packet_records:player_info_update{
         actions = 16#10,
-        players = [#player_info_entry{uuid = UUID1, actions = [LatencyAction]}]
+        players = [#packet_records:player_info_entry{uuid = UUID1, actions = [LatencyAction]}]
     },
     Enc5 = encode:encode_type(Rec5, player_info_update),
     {<<>>, Dec5} = decode:decode_type(Enc5, player_info_update),
@@ -730,9 +736,9 @@ player_info_update_test() ->
 
     %% 6. Single action: Update Display Name (0x20)
     DisplayNameAction = {update_display_name, {some, #{<<"text">> => <<"PlayerOne">>}}},
-    Rec6 = #player_info_update{
+    Rec6 = #packet_records:player_info_update{
         actions = 16#20,
-        players = [#player_info_entry{uuid = UUID1, actions = [DisplayNameAction]}]
+        players = [#packet_records:player_info_entry{uuid = UUID1, actions = [DisplayNameAction]}]
     },
     Enc6 = encode:encode_type(Rec6, player_info_update),
     {<<>>, Dec6} = decode:decode_type(Enc6, player_info_update),
@@ -757,11 +763,11 @@ player_info_update_test() ->
         {update_latency, 100},
         {update_display_name, {some, #{<<"text">> => <<"P2">>}}}
     ],
-    Rec7 = #player_info_update{
+    Rec7 = #packet_records:player_info_update{
         actions = CombinedActions,
         players = [
-            #player_info_entry{uuid = UUID1, actions = Player1Actions},
-            #player_info_entry{uuid = UUID2, actions = Player2Actions}
+            #packet_records:player_info_entry{uuid = UUID1, actions = Player1Actions},
+            #packet_records:player_info_entry{uuid = UUID2, actions = Player2Actions}
         ]
     },
     Enc7 = encode:encode_type(Rec7, player_info_update),
@@ -772,12 +778,12 @@ player_info_update_test() ->
     ?assertEqual(Dec7, Dec7_re).
 
 set_equipment_test() ->
-    EmptySlot = #slot{item_count = 0, itemID = undefined, components_to_add = [], components_to_remove = []},
-    ItemSlot = #slot{item_count = 1, itemID = 267, components_to_add = [], components_to_remove = []},
-    BootsSlot = #slot{item_count = 1, itemID = 313, components_to_add = [], components_to_remove = []},
+    EmptySlot = #packet_records:slot{item_count = 0, itemID = undefined, components_to_add = [], components_to_remove = []},
+    ItemSlot = #packet_records:slot{item_count = 1, itemID = 267, components_to_add = [], components_to_remove = []},
+    BootsSlot = #packet_records:slot{item_count = 1, itemID = 313, components_to_add = [], components_to_remove = []},
 
     %% 1. Single equipment item test
-    Rec1 = #set_equipment{
+    Rec1 = #packet_records:set_equipment{
         entity_id = 123,
         equipment = [
             {0, EmptySlot}
@@ -785,28 +791,28 @@ set_equipment_test() ->
     },
     Enc1 = encode:encode_type(Rec1, set_equipment),
     {<<>>, Dec1} = decode:decode_type(Enc1, set_equipment),
-    ?assertEqual(#varint{varint = 123}, Dec1#set_equipment.entity_id),
-    ?assertEqual([{#enum{enum = 0}, EmptySlot}], Dec1#set_equipment.equipment),
+    ?assertEqual(#packet_records:varint{varint = 123}, Dec1#packet_records:set_equipment.entity_id),
+    ?assertEqual([{#packet_records:enum{enum = 0}, EmptySlot}], Dec1#packet_records:set_equipment.equipment),
     Enc1_re = encode:encode_type(Dec1, set_equipment),
     ?assertEqual(Enc1, Enc1_re),
 
     %% 2. Multiple equipment items test
-    Rec2 = #set_equipment{
+    Rec2 = #packet_records:set_equipment{
         entity_id = 456,
         equipment = [
-            {#enum{enum = 0}, ItemSlot},
-            {#byte{byte = 2}, BootsSlot},
+            {#packet_records:enum{enum = 0}, ItemSlot},
+            {#packet_records:byte{byte = 2}, BootsSlot},
             {5, EmptySlot}
         ]
     },
     Enc2 = encode:encode_type(Rec2, set_equipment),
     {<<>>, Dec2} = decode:decode_type(Enc2, set_equipment),
-    ?assertEqual(#varint{varint = 456}, Dec2#set_equipment.entity_id),
+    ?assertEqual(#packet_records:varint{varint = 456}, Dec2#packet_records:set_equipment.entity_id),
     ?assertEqual([
-        {#enum{enum = 0}, ItemSlot},
-        {#enum{enum = 2}, BootsSlot},
-        {#enum{enum = 5}, EmptySlot}
-    ], Dec2#set_equipment.equipment),
+        {#packet_records:enum{enum = 0}, ItemSlot},
+        {#packet_records:enum{enum = 2}, BootsSlot},
+        {#packet_records:enum{enum = 5}, EmptySlot}
+    ], Dec2#packet_records:set_equipment.equipment),
     Enc2_re = encode:encode_type(Dec2, set_equipment),
     ?assertEqual(Enc2, Enc2_re),
 
@@ -814,11 +820,11 @@ set_equipment_test() ->
     TupleRec = {789, [{0, ItemSlot}, {1, EmptySlot}]},
     Enc3 = encode:encode_type(TupleRec, set_equipment),
     {<<>>, Dec3} = decode:decode_type(Enc3, set_equipment),
-    ?assertEqual(#varint{varint = 789}, Dec3#set_equipment.entity_id),
+    ?assertEqual(#packet_records:varint{varint = 789}, Dec3#packet_records:set_equipment.entity_id),
     ?assertEqual([
-        {#enum{enum = 0}, ItemSlot},
-        {#enum{enum = 1}, EmptySlot}
-    ], Dec3#set_equipment.equipment),
+        {#packet_records:enum{enum = 0}, ItemSlot},
+        {#packet_records:enum{enum = 1}, EmptySlot}
+    ], Dec3#packet_records:set_equipment.equipment),
     Enc3_re = encode:encode_type(Dec3, set_equipment),
     ?assertEqual(Enc3, Enc3_re).
 
@@ -828,32 +834,32 @@ set_objective_test() ->
     StylingTag = [{tag_compound, "", [{tag_string, "color", "red"}, {tag_byte, "bold", 1}]}],
 
     Objectives = [
-        #set_objective{
+        #packet_records:set_objective{
             objective_name = "obj_remove",
             mode = 1
         },
-        #set_objective{
+        #packet_records:set_objective{
             objective_name = "obj_no_fmt",
             mode = 0,
             objective_value = TextVal,
             type = 0,
             number_format = undefined
         },
-        #set_objective{
+        #packet_records:set_objective{
             objective_name = "obj_blank_fmt",
             mode = 0,
             objective_value = TextVal,
             type = 1,
             number_format = blank
         },
-        #set_objective{
+        #packet_records:set_objective{
             objective_name = "obj_styled_fmt",
             mode = 0,
             objective_value = TextVal,
             type = 0,
             number_format = {styled, StylingTag}
         },
-        #set_objective{
+        #packet_records:set_objective{
             objective_name = "obj_fixed_fmt",
             mode = 2,
             objective_value = TextVal,
@@ -877,11 +883,11 @@ set_player_team_test() ->
     SuffixVal = #{type => <<"text">>, text => <<" [VIP]">>},
 
     Teams = [
-        #set_player_team{
+        #packet_records:set_player_team{
             team_name = "gold_team",
             method = 1
         },
-        #set_player_team{
+        #packet_records:set_player_team{
             team_name = "gold_team",
             method = 0,
             team_display_name = TextVal1,
@@ -891,9 +897,9 @@ set_player_team_test() ->
             collision_rule = 3,
             team_color = 6,
             friendly_flags = 3,
-            entities = #prefixed_array{prefixed_array = [#string{string = "Alice"}, #string{string = "Bob"}]}
+            entities = #packet_records:prefixed_array{prefixed_array = [#packet_records:string{string = "Alice"}, #packet_records:string{string = "Bob"}]}
         },
-        #set_player_team{
+        #packet_records:set_player_team{
             team_name = "gold_team",
             method = 2,
             team_display_name = TextVal1,
@@ -904,15 +910,15 @@ set_player_team_test() ->
             team_color = 14,
             friendly_flags = 0
         },
-        #set_player_team{
+        #packet_records:set_player_team{
             team_name = "gold_team",
             method = 3,
-            entities = #prefixed_array{prefixed_array = [#string{string = "Charlie"}]}
+            entities = #packet_records:prefixed_array{prefixed_array = [#packet_records:string{string = "Charlie"}]}
         },
-        #set_player_team{
+        #packet_records:set_player_team{
             team_name = "gold_team",
             method = 4,
-            entities = #prefixed_array{prefixed_array = [#string{string = "Alice"}]}
+            entities = #packet_records:prefixed_array{prefixed_array = [#packet_records:string{string = "Alice"}]}
         }
     ],
 
@@ -927,21 +933,21 @@ set_player_team_test() ->
 
 waypoint_data_test() ->
     Waypoints = [
-        #waypoint_data{
+        #packet_records:waypoint_data{
             waypoint_type = 0
         },
-        #waypoint_data{
+        #packet_records:waypoint_data{
             waypoint_type = 1,
             x = 500,
             y = 70,
             z = -300
         },
-        #waypoint_data{
+        #packet_records:waypoint_data{
             waypoint_type = 2,
             x = -32,
             z = 64
         },
-        #waypoint_data{
+        #packet_records:waypoint_data{
             waypoint_type = 3,
             angle = 2.71828
         }
@@ -958,16 +964,16 @@ waypoint_data_test() ->
 
 stop_sound_test() ->
     Sounds = [
-        #stop_sound{
+        #packet_records:stop_sound{
             flags = 0
         },
-        #stop_sound{
+        #packet_records:stop_sound{
             source = master
         },
-        #stop_sound{
+        #packet_records:stop_sound{
             sound = <<"minecraft:ambient.cave">>
         },
-        #stop_sound{
+        #packet_records:stop_sound{
             source = player,
             sound = <<"minecraft:entity.generic.explode">>
         }
@@ -984,26 +990,26 @@ stop_sound_test() ->
 
 set_score_test() ->
     Scores = [
-        #set_score{
+        #packet_records:set_score{
             entity_name = "Steve",
             objective_name = "points",
             value = 10
         },
-        #set_score{
+        #packet_records:set_score{
             entity_name = "Alex",
             objective_name = "points",
             value = 20,
             display_name = #{type => <<"text">>, text => <<"Alex Score">>},
             number_format = blank
         },
-        #set_score{
+        #packet_records:set_score{
             entity_name = "Player3",
             objective_name = "health",
             value = 100,
             display_name = undefined,
             number_format = {styled, [{tag_compound, "", [{tag_string, "color", "blue"}]}]}
         },
-        #set_score{
+        #packet_records:set_score{
             entity_name = "Player4",
             objective_name = "coins",
             value = 50,
@@ -1049,7 +1055,7 @@ update_advancements_test() ->
     DragonTC  = #{<<"text">> => <<"Defeat the Ender Dragon">>},
 
     %% Case 1: Reset=true, no advancements, no identifiers, no progress
-    Rec1 = #update_advancements{
+    Rec1 = #packet_records:update_advancements{
         reset               = true,
         advancement_mapping = [],
         identifiers         = [],
@@ -1058,13 +1064,13 @@ update_advancements_test() ->
     RoundTrip(Rec1),
 
     %% Case 2: Reset=false, one advancement without display data, no progress
-    Adv2 = #advancement{
+    Adv2 = #packet_records:advancement{
         parent_id       = none,
         display_data    = none,
         requirements    = [[<<"criterion_a">>, <<"criterion_b">>]],
         sends_telemetry = false
     },
-    Rec2 = #update_advancements{
+    Rec2 = #packet_records:update_advancements{
         reset               = false,
         advancement_mapping = [{<<"minecraft:story/mine_stone">>, Adv2}],
         identifiers         = [],
@@ -1073,7 +1079,7 @@ update_advancements_test() ->
     RoundTrip(Rec2),
 
     %% Case 3: Advancement with parent and display data, no background texture (flags=0x02)
-    Display3 = #advancement_display{
+    Display3 = #packet_records:advancement_display{
         title              = TitleTC,
         description        = DescTC,
         icon               = empty,
@@ -1083,13 +1089,13 @@ update_advancements_test() ->
         x                  = 1.5,
         y                  = -2.0
     },
-    Adv3 = #advancement{
+    Adv3 = #packet_records:advancement{
         parent_id       = {some, <<"minecraft:story/root">>},
         display_data    = Display3,
         requirements    = [[<<"minecraft:story/mine_stone">>]],
         sends_telemetry = true
     },
-    Rec3 = #update_advancements{
+    Rec3 = #packet_records:update_advancements{
         reset               = false,
         advancement_mapping = [{<<"minecraft:story/mine_stone">>, Adv3}],
         identifiers         = [],
@@ -1098,7 +1104,7 @@ update_advancements_test() ->
     RoundTrip(Rec3),
 
     %% Case 4: Advancement display WITH background texture (flags=0x01)
-    Display4 = #advancement_display{
+    Display4 = #packet_records:advancement_display{
         title              = RootTC,
         description        = WelcomeTC,
         icon               = empty,
@@ -1108,13 +1114,13 @@ update_advancements_test() ->
         x                  = 0.0,
         y                  = 0.0
     },
-    Adv4 = #advancement{
+    Adv4 = #packet_records:advancement{
         parent_id       = none,
         display_data    = Display4,
         requirements    = [],
         sends_telemetry = false
     },
-    Rec4 = #update_advancements{
+    Rec4 = #packet_records:update_advancements{
         reset               = false,
         advancement_mapping = [{<<"minecraft:story/root">>, Adv4}],
         identifiers         = [],
@@ -1123,7 +1129,7 @@ update_advancements_test() ->
     RoundTrip(Rec4),
 
     %% Case 5: identifiers to remove
-    Rec5 = #update_advancements{
+    Rec5 = #packet_records:update_advancements{
         reset               = false,
         advancement_mapping = [],
         identifiers         = [<<"minecraft:story/old_adv">>, <<"minecraft:end/removed">>],
@@ -1132,13 +1138,13 @@ update_advancements_test() ->
     RoundTrip(Rec5),
 
     %% Case 6: Progress mapping — one criterion achieved, one not achieved
-    Progress6 = #advancement_progress{
+    Progress6 = #packet_records:advancement_progress{
         criteria = [
             {<<"minecraft:story/mine_stone">>,  {some, 1700000000000}},
             {<<"minecraft:story/upgrade_tools">>, none}
         ]
     },
-    Rec6 = #update_advancements{
+    Rec6 = #packet_records:update_advancements{
         reset               = false,
         advancement_mapping = [],
         identifiers         = [],
@@ -1147,7 +1153,7 @@ update_advancements_test() ->
     RoundTrip(Rec6),
 
     %% Case 7: Full packet — advancement + identifiers + progress
-    Display7 = #advancement_display{
+    Display7 = #packet_records:advancement_display{
         title              = ChalTC,
         description        = DragonTC,
         icon               = empty,
@@ -1157,16 +1163,16 @@ update_advancements_test() ->
         x                  = 5.0,
         y                  = 3.0
     },
-    Adv7 = #advancement{
+    Adv7 = #packet_records:advancement{
         parent_id       = {some, <<"minecraft:end/root">>},
         display_data    = Display7,
         requirements    = [[<<"minecraft:end/kill_dragon">>]],
         sends_telemetry = true
     },
-    Progress7 = #advancement_progress{
+    Progress7 = #packet_records:advancement_progress{
         criteria = [{<<"minecraft:end/kill_dragon">>, {some, 1700000000001}}]
     },
-    Rec7 = #update_advancements{
+    Rec7 = #packet_records:update_advancements{
         reset               = false,
         advancement_mapping = [{<<"minecraft:end/kill_dragon">>, Adv7}],
         identifiers         = [<<"minecraft:end/removed_adv">>],
@@ -1175,7 +1181,7 @@ update_advancements_test() ->
     RoundTrip(Rec7).
 
 login_message_test() ->
-    LoginPacket = #'minecraft:login'{
+    LoginPacket = #packet_records:'minecraft:login'{
         entity_id = 123,
         is_hardcore = false,
         dimension_names = ["minecraft:overworld"],
@@ -1207,12 +1213,12 @@ login_message_test() ->
         {Val, Rest2}
     end, Body, ParamList),
     DecodedRecord = msg_to_record:msg_to_record({'minecraft:login', DecodedList}),
-    ?assertEqual(123, DecodedRecord#'minecraft:login'.entity_id),
-    ?assertEqual(false, DecodedRecord#'minecraft:login'.is_hardcore),
-    ?assertEqual(undefined, DecodedRecord#'minecraft:login'.death_location).
+    ?assertEqual(123, DecodedRecord#packet_records:'minecraft:login'.entity_id),
+    ?assertEqual(false, DecodedRecord#packet_records:'minecraft:login'.is_hardcore),
+    ?assertEqual(undefined, DecodedRecord#packet_records:'minecraft:login'.death_location).
 
 game_event_message_test() ->
-    GameEventPacket = #'minecraft:game_event'{
+    GameEventPacket = #packet_records:'minecraft:game_event'{
         event = 1,
         value = 0.0
     },
@@ -1226,6 +1232,5 @@ game_event_message_test() ->
         {Val, Rest2}
     end, Body, ParamList),
     DecodedRecord = msg_to_record:msg_to_record({'minecraft:game_event', DecodedList}),
-    ?assertEqual(1, DecodedRecord#'minecraft:game_event'.event),
-    ?assert(abs(0.0 - DecodedRecord#'minecraft:game_event'.value) < 0.0001).
-
+    ?assertEqual(1, DecodedRecord#packet_records:'minecraft:game_event'.event),
+    ?assert(abs(0.0 - DecodedRecord#packet_records:'minecraft:game_event'.value) < 0.0001).

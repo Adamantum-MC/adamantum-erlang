@@ -1,7 +1,10 @@
 -module(tag_loader_tests).
--include("src/data_types/records.hrl").
 
 -include_lib("eunit/include/eunit.hrl").
+
+ensure_native_records_test_() ->
+    app:ensure_native_records_loaded(),
+    [].
 load_tags_test() ->
     Tags = tag_loader:load_all_tags(),
     ?assert(is_list(Tags)),
@@ -20,7 +23,7 @@ load_tags_test() ->
 
 encode_update_tags_test() ->
     Tags = tag_loader:load_all_tags(),
-    Record = #'minecraft:update_tags'{tags = Tags},
+    Record = #packet_records:'minecraft:update_tags'{tags = Tags},
     {EncodedMsg, _} = player:encode_message('minecraft:update_tags', Record, undefined),
     ?assertMatch({'minecraft:update_tags', [_]}, EncodedMsg),
     EncodedBin = encode:encode_message(EncodedMsg, 'minecraft:update_tags', 4),

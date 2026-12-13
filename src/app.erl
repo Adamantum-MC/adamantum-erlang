@@ -7,9 +7,20 @@
 
 -behaviour(application).
 
--export([start/2, stop/1, setup/0]).
+-export([start/2, stop/1, setup/0, ensure_native_records_loaded/0]).
+
+ensure_native_records_loaded() ->
+    code:ensure_modules_loaded([
+        player_records,
+        chunk_records,
+        component_records,
+        inventory_records,
+        packet_records,
+        worldgen_records
+    ]).
 
 start(_StartType, _StartArgs) ->
+    ensure_native_records_loaded(),
     application:start(ecli),
     ssl:start(),
     mnesia:start(),

@@ -1,6 +1,10 @@
 -module(chunk_tests).
 -include_lib("eunit/include/eunit.hrl").
 
+ensure_native_records_test_() ->
+    app:ensure_native_records_loaded(),
+    [].
+
 all_air_test() ->
     Section = chunk:all_air(),
     ?assertEqual(0, chunk:get_block_at_index(Section, 0, 0, 0)),
@@ -61,16 +65,16 @@ air_chunk_column_test() ->
     SectionMax = chunk:get_chunk_from_chunk_column(Column, 319),
     ?assertEqual(0, chunk:get_block_at_index(SectionMax, 0, 0, 0)),
     %% Verify keys in chunk_sections map range from -4 to 19
-    Sections = element(6, Column), % chunk_column.chunk_sections
+    Sections = Column#chunk_records:chunk_column.chunk_sections,
     ExpectedKeys = lists:seq(-4, 19),
     ?assertEqual(ExpectedKeys, lists:sort(maps:keys(Sections))).
 
 level_chunk_with_light_test() ->
     Column = chunk:normal_chunk_column(3, 7),
     Record = chunk:chunk_column_to_level_chunk_record(Column),
-    ?assertEqual(3, element(2, Record)), %% chunk_x
-    ?assertEqual(7, element(3, Record)), %% chunk_z
-    ?assert(is_binary(element(5, Record))), %% data
+    ?assertEqual(3, Record#chunk_records:'minecraft:level_chunk_with_light'.chunk_x),
+    ?assertEqual(7, Record#chunk_records:'minecraft:level_chunk_with_light'.chunk_z),
+    ?assert(is_binary(Record#chunk_records:'minecraft:level_chunk_with_light'.data)),
 
     Tuple = chunk:chunk_column_to_level_chunk_tuple(Column),
     ?assertEqual('minecraft:level_chunk_with_light', element(1, Tuple)),
@@ -85,8 +89,3 @@ encode_level_chunk_with_light_packet_test() ->
     PacketBinary = encode:encode_message(Tuple, 'minecraft:level_chunk_with_light', 5),
     ?assert(is_binary(PacketBinary)),
     ?assert(byte_size(PacketBinary) > 0).
-
-
-
-
-

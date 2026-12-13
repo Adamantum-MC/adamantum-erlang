@@ -1,8 +1,10 @@
 -module(encode_tests).
--include("src/data_types/records.hrl").
 
--include("src/data_types/components/component_records.hrl").
 -include_lib("eunit/include/eunit.hrl").
+
+ensure_native_records_test_() ->
+    app:ensure_native_records_loaded(),
+    [].
 bool_test() ->
     ?assertEqual(<<1>>, encode:encode_type(true, bool)),
     ?assertEqual(<<0>>, encode:encode_type(false, bool)).
@@ -76,8 +78,8 @@ position_test() ->
     ?assertEqual(Expected, encode:encode_type({X, Z, Y}, position)).
 
 angle_test() ->
-    ?assertEqual(<<45>>, encode:encode_type(45, angle)),
-    ?assertEqual(<<128>>, encode:encode_type(-128, angle)).
+    ?assertEqual(<<32>>, encode:encode_type(45, angle)),
+    ?assertEqual(<<128>>, encode:encode_type(-180, angle)).
 
 uuid_test() ->
     UUIDBin = <<1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16>>,
@@ -146,23 +148,23 @@ slot_test() ->
     %% Empty slot: just VarInt(0)
     ?assertEqual(<<0>>, encode:encode_type(empty, slot)),
     ?assertEqual(<<0>>, encode:encode_type(0, slot)),
-    ?assertEqual(<<0>>, encode:encode_type(#slot{item_count = 0}, slot)),
+    ?assertEqual(<<0>>, encode:encode_type(#packet_records:slot{item_count = 0}, slot)),
     %% Non-empty, no components: ItemCount=1, ItemID=5, NAdd=0, NRemove=0
     ?assertEqual(<<1, 5, 0, 0>>, encode:encode_type({1, 5, [], []}, slot)),
-    ?assertEqual(<<1, 5, 0, 0>>, encode:encode_type(#slot{item_count = 1, itemID = 5, components_to_add = [], components_to_remove = []}, slot)),
+    ?assertEqual(<<1, 5, 0, 0>>, encode:encode_type(#packet_records:slot{item_count = 1, itemID = 5, components_to_add = [], components_to_remove = []}, slot)),
     %% With add component using record: TypeId=3 (damage=2), remove TypeId=7
     ?assertEqual(<<2, 10, 1, 1, 3, 2, 7>>,
-                 encode:encode_type({2, 10, [{3, #damage{type = 'minecraft:damage', damage = 2}}], [7]}, slot)),
+                 encode:encode_type({2, 10, [{3, #component_records:damage{type = 'minecraft:damage', damage = 2}}], [7]}, slot)),
     ?assertEqual(<<2, 10, 1, 1, 3, 2, 7>>,
-                 encode:encode_type(#slot{item_count = 2, itemID = 10,
-                                         components_to_add = [{3, #damage{type = 'minecraft:damage', damage = 2}}],
+                 encode:encode_type(#packet_records:slot{item_count = 2, itemID = 10,
+                                         components_to_add = [{3, #component_records:damage{type = 'minecraft:damage', damage = 2}}],
                                          components_to_remove = [7]}, slot)),
     %% With multiple add components (max_stack_size=64 and unbreakable) and multiple remove components
     ?assertEqual(<<5, 20, 2, 2, 1, 64, 4, 2, 5>>,
-                 encode:encode_type(#slot{item_count = 5, itemID = 20,
+                 encode:encode_type(#packet_records:slot{item_count = 5, itemID = 20,
                                          components_to_add = [
-                                             {1, #max_stack_size{type = 'minecraft:max_stack_size', max_stack_size = 64}},
-                                             {4, #unbreakable{type = 'minecraft:unbreakable'}}
+                                             {1, #component_records:max_stack_size{type = 'minecraft:max_stack_size', max_stack_size = 64}},
+                                             {4, #component_records:unbreakable{type = 'minecraft:unbreakable'}}
                                          ],
                                          components_to_remove = [2, 5]}, slot)).
 
@@ -181,7 +183,7 @@ text_component_test() ->
     Comp = #{type => <<"text">>, text => <<"Hello">>},
     EncBin = encode:encode_type(Comp, text_component),
     ?assert(is_binary(EncBin)),
-    {Rest, #text_component{component_map = DecodedComp}} = decode:decode_type(EncBin, text_component),
+    {Rest, #packet_records:text_component{component_map = DecodedComp}} = decode:decode_type(EncBin, text_component),
     ?assertEqual(<<>>, Rest),
     ?assertEqual(<<"text">>, maps:get(type, DecodedComp)),
     ?assertEqual(<<"Hello">>, maps:get(text, DecodedComp)).
@@ -209,16 +211,16 @@ teleport_flags_test() ->
     ?assertEqual(<<0:32/signed-integer>>, encode:encode_type([], teleport_flags)).
 
 slot_display_test() ->
-    ?assertEqual(<<0>>, encode:encode_type(#empty{type = 'minecraft:empty'}, slot_display)),
-    ?assertEqual(<<1>>, encode:encode_type(#any_fuel{type = 'minecraft:any_fuel'}, slot_display)),
-    ?assertEqual(<<4, 42>>, encode:encode_type(#item{type = 'minecraft:item', item_type = 42}, slot_display)),
-    ?assertEqual(<<6, 15, "minecraft:stone">>, encode:encode_type(#tag{type = 'minecraft:tag', tag = "minecraft:stone"}, slot_display)).
+    ?assertEqual(<<0>>, encode:encode_type(#packet_records:empty{type = 'minecraft:empty'}, slot_display)),
+    ?assertEqual(<<1>>, encode:encode_type(#packet_records:any_fuel{type = 'minecraft:any_fuel'}, slot_display)),
+    ?assertEqual(<<4, 42>>, encode:encode_type(#packet_records:item{type = 'minecraft:item', item_type = 42}, slot_display)),
+    ?assertEqual(<<6, 15, "minecraft:stone">>, encode:encode_type(#packet_records:tag{type = 'minecraft:tag', tag = "minecraft:stone"}, slot_display)).
 
 recipe_display_test() ->
-    EmptySlot = #empty{type = 'minecraft:empty'},
-    ItemSlot = #item{type = 'minecraft:item', item_type = 10},
+    EmptySlot = #packet_records:empty{type = 'minecraft:empty'},
+    ItemSlot = #packet_records:item{type = 'minecraft:item', item_type = 10},
 
-    Shapeless = #crafting_shapeless{
+    Shapeless = #packet_records:crafting_shapeless{
         type = 'minecraft:crafting_shapeless',
         ingredients_count = 1,
         ingredients = [ItemSlot],
@@ -227,7 +229,7 @@ recipe_display_test() ->
     },
     ?assertEqual(<<0, 1, 4, 10, 0, 0>>, encode:encode_type(Shapeless, recipe_display)),
 
-    Shaped = #crafting_shaped{
+    Shaped = #packet_records:crafting_shaped{
         type = 'minecraft:crafting_shaped',
         width = 1,
         height = 1,
@@ -238,7 +240,7 @@ recipe_display_test() ->
     },
     ?assertEqual(<<1, 1, 1, 1, 4, 10, 0, 0>>, encode:encode_type(Shaped, recipe_display)),
 
-    Furnace = #furnace{
+    Furnace = #packet_records:furnace{
         type = 'minecraft:furnace',
         ingredient = ItemSlot,
         fuel = EmptySlot,
@@ -250,7 +252,7 @@ recipe_display_test() ->
     ExpBin = <<0.35:32/float>>,
     ?assertEqual(<<2, 4, 10, 0, 0, 0, 200, 1, ExpBin/binary>>, encode:encode_type(Furnace, recipe_display)),
 
-    Stonecutter = #stonecutter{
+    Stonecutter = #packet_records:stonecutter{
         type = 'minecraft:stonecutter',
         ingredient = ItemSlot,
         result = EmptySlot,
@@ -258,7 +260,7 @@ recipe_display_test() ->
     },
     ?assertEqual(<<3, 4, 10, 0, 0>>, encode:encode_type(Stonecutter, recipe_display)),
 
-    Smithing = #smithing{
+    Smithing = #packet_records:smithing{
         type = 'minecraft:smithing',
         template = ItemSlot,
         base = EmptySlot,
@@ -319,23 +321,23 @@ resolvable_profile_complete_test() ->
     ?assertEqual(ExpectedBin, encode:encode_type(Data, resolvable_profile)).
 
 lp_vec3_test() ->
-    ?assertEqual(<<0>>, encode:encode_type(#lp_vec3{x = 0.0, y = 0.0, z = 0.0}, lp_vec3)),
+    ?assertEqual(<<0>>, encode:encode_type(#packet_records:lp_vec3{x = 0.0, y = 0.0, z = 0.0}, lp_vec3)),
     ?assertEqual(<<0>>, encode:encode_type({0.0, 0.0, 0.0}, lp_vec3)),
     ?assertEqual(<<0>>, encode:encode_type([0.0, 0.0, 0.0], lp_vec3)),
     
     Sample2Bin = <<241, 255, 0, 0, 255, 255>>,
-    ?assertEqual(Sample2Bin, encode:encode_type(#lp_vec3{x = 1.0, y = 0.0, z = -1.0}, lp_vec3)),
+    ?assertEqual(Sample2Bin, encode:encode_type(#packet_records:lp_vec3{x = 1.0, y = 0.0, z = -1.0}, lp_vec3)),
     ?assertEqual(Sample2Bin, encode:encode_type({1.0, 0.0, -1.0}, lp_vec3)),
 
     Sample3Bin = <<246, 255, 64, 1, 5, 31, 2>>,
-    ?assertEqual(Sample3Bin, encode:encode_type(#lp_vec3{x = 10.0, y = 0.2, z = -5.0}, lp_vec3)),
+    ?assertEqual(Sample3Bin, encode:encode_type(#packet_records:lp_vec3{x = 10.0, y = 0.2, z = -5.0}, lp_vec3)),
 
     Sample4Bin = <<245, 255, 127, 255, 0, 7, 144, 241, 1>>,
-    ?assertEqual(Sample4Bin, encode:encode_type(#lp_vec3{x = 123457.0, y = 15.071, z = 0.0}, lp_vec3)).
+    ?assertEqual(Sample4Bin, encode:encode_type(#packet_records:lp_vec3{x = 123457.0, y = 15.071, z = 0.0}, lp_vec3)).
 
 chat_type_test() ->
     NbtVal = [{tag_compound, "", []}],
-    Rec = #chat_type{
+    Rec = #packet_records:chat_type{
         translation_key = "chat.type.text",
         parameters = [sender, content],
         style = NbtVal
@@ -347,8 +349,8 @@ chat_type_test() ->
     ?assertEqual(ExpectedBin, encode:encode_type(Rec, chat_type)).
 
 set_equipment_test() ->
-    EmptySlot = #slot{item_count = 0, itemID = undefined, components_to_add = [], components_to_remove = []},
-    Rec = #set_equipment{
+    EmptySlot = #packet_records:slot{item_count = 0, itemID = undefined, components_to_add = [], components_to_remove = []},
+    Rec = #packet_records:set_equipment{
         entity_id = 1,
         equipment = [
             {0, EmptySlot},
@@ -365,7 +367,7 @@ set_equipment_test() ->
 
 set_objective_test() ->
     %% Test Mode 1 (Remove)
-    Rec1 = #set_objective{
+    Rec1 = #packet_records:set_objective{
         objective_name = "obj1",
         mode = 1
     },
@@ -374,7 +376,7 @@ set_objective_test() ->
     ?assertEqual(<<Name1Bin/binary, Mode1Bin/binary>>, encode:encode_type(Rec1, set_objective)),
 
     %% Test Mode 0 (Create with no format)
-    Rec0 = #set_objective{
+    Rec0 = #packet_records:set_objective{
         objective_name = "obj0",
         mode = 0,
         objective_value = #{type => <<"text">>, text => <<"Hello">>},
@@ -391,7 +393,7 @@ set_objective_test() ->
 
 set_player_team_test() ->
     %% Method 1 (Remove team)
-    Rec1 = #set_player_team{
+    Rec1 = #packet_records:set_player_team{
         team_name = "red_team",
         method = 1
     },
@@ -400,7 +402,7 @@ set_player_team_test() ->
     ?assertEqual(<<Name1Bin/binary, Meth1Bin/binary>>, encode:encode_type(Rec1, set_player_team)),
 
     %% Method 0 (Create team)
-    Rec0 = #set_player_team{
+    Rec0 = #packet_records:set_player_team{
         team_name = "blue_team",
         method = 0,
         team_display_name = #{type => <<"text">>, text => <<"Blue Team">>},
@@ -426,7 +428,7 @@ set_player_team_test() ->
     ?assertEqual(Expected0Bin, encode:encode_type(Rec0, set_player_team)),
 
     %% Method 2 (Update team info)
-    Rec2 = #set_player_team{
+    Rec2 = #packet_records:set_player_team{
         team_name = "blue_team",
         method = 2,
         team_display_name = #{type => <<"text">>, text => <<"Blue Team Info">>},
@@ -449,7 +451,7 @@ set_player_team_test() ->
     ?assertEqual(Expected2Bin, encode:encode_type(Rec2, set_player_team)),
 
     %% Method 3 (Add entities)
-    Rec3 = #set_player_team{
+    Rec3 = #packet_records:set_player_team{
         team_name = "red_team",
         method = 3,
         entities = ["Alex", "Steve"]
@@ -460,7 +462,7 @@ set_player_team_test() ->
     ?assertEqual(Expected3Bin, encode:encode_type(Rec3, set_player_team)),
 
     %% Method 4 (Remove entities)
-    Rec4 = #set_player_team{
+    Rec4 = #packet_records:set_player_team{
         team_name = "red_team",
         method = 4,
         entities = ["Alex"]
@@ -472,12 +474,12 @@ set_player_team_test() ->
 
 waypoint_data_test() ->
     %% 0: Empty
-    Rec0 = #waypoint_data{waypoint_type = 0},
+    Rec0 = #packet_records:waypoint_data{waypoint_type = 0},
     Expected0Bin = <<0:8>>,
     ?assertEqual(Expected0Bin, encode:encode_type(Rec0, waypoint_data)),
 
     %% 1: Vec3i
-    Rec1 = #waypoint_data{waypoint_type = 1, x = 100, y = 64, z = -200},
+    Rec1 = #packet_records:waypoint_data{waypoint_type = 1, x = 100, y = 64, z = -200},
     Type1Bin = encode:encode_type(1, {enum, varint}),
     X1Bin = encode:encode_type(100, varint),
     Y1Bin = encode:encode_type(64, varint),
@@ -486,7 +488,7 @@ waypoint_data_test() ->
     ?assertEqual(Expected1Bin, encode:encode_type(Rec1, waypoint_data)),
 
     %% 2: Chunk
-    Rec2 = #waypoint_data{waypoint_type = 2, x = 15, z = 30},
+    Rec2 = #packet_records:waypoint_data{waypoint_type = 2, x = 15, z = 30},
     Type2Bin = encode:encode_type(2, {enum, varint}),
     X2Bin = encode:encode_type(15, varint),
     Z2Bin = encode:encode_type(30, varint),
@@ -494,7 +496,7 @@ waypoint_data_test() ->
     ?assertEqual(Expected2Bin, encode:encode_type(Rec2, waypoint_data)),
 
     %% 3: Azimuth
-    Rec3 = #waypoint_data{waypoint_type = 3, angle = 1.57},
+    Rec3 = #packet_records:waypoint_data{waypoint_type = 3, angle = 1.57},
     Type3Bin = encode:encode_type(3, {enum, varint}),
     AngleBin = encode:encode_type(1.57, float),
     Expected3Bin = <<Type3Bin/binary, AngleBin/binary>>,
@@ -502,26 +504,26 @@ waypoint_data_test() ->
 
 stop_sound_test() ->
     %% 0: Neither source nor sound
-    Rec0 = #stop_sound{flags = 0},
+    Rec0 = #packet_records:stop_sound{flags = 0},
     Expected0Bin = <<0:8>>,
     ?assertEqual(Expected0Bin, encode:encode_type(Rec0, stop_sound)),
 
     %% 1: Source only
-    Rec1 = #stop_sound{source = master},
+    Rec1 = #packet_records:stop_sound{source = master},
     Flags1Bin = <<1:8>>,
     Source1Bin = encode:encode_type(0, {enum, varint}),
     Expected1Bin = <<Flags1Bin/binary, Source1Bin/binary>>,
     ?assertEqual(Expected1Bin, encode:encode_type(Rec1, stop_sound)),
 
     %% 2: Sound only
-    Rec2 = #stop_sound{sound = <<"minecraft:ambient.cave">>},
+    Rec2 = #packet_records:stop_sound{sound = <<"minecraft:ambient.cave">>},
     Flags2Bin = <<2:8>>,
     Sound2Bin = encode:encode_type(<<"minecraft:ambient.cave">>, identifier),
     Expected2Bin = <<Flags2Bin/binary, Sound2Bin/binary>>,
     ?assertEqual(Expected2Bin, encode:encode_type(Rec2, stop_sound)),
 
     %% 3: Source and Sound
-    Rec3 = #stop_sound{source = player, sound = <<"minecraft:entity.generic.explode">>},
+    Rec3 = #packet_records:stop_sound{source = player, sound = <<"minecraft:entity.generic.explode">>},
     Flags3Bin = <<3:8>>,
     Source3Bin = encode:encode_type(7, {enum, varint}),
     Sound3Bin = encode:encode_type(<<"minecraft:entity.generic.explode">>, identifier),
@@ -530,7 +532,7 @@ stop_sound_test() ->
 
 set_score_test() ->
     %% Minimal set_score with optional fields undefined
-    Rec0 = #set_score{
+    Rec0 = #packet_records:set_score{
         entity_name = "Player1",
         objective_name = "kills",
         value = 42
@@ -546,7 +548,7 @@ set_score_test() ->
     %% set_score with display_name and styled number_format
     DNVal = #{type => <<"text">>, text => <<"Player One">>},
     StylingNBT = [{tag_compound, "", [{tag_string, "color", "red"}]}],
-    Rec1 = #set_score{
+    Rec1 = #packet_records:set_score{
         entity_name = "Player1",
         objective_name = "kills",
         value = 100,
@@ -584,27 +586,13 @@ player_send_message_after_test() ->
     end.
 
 select_known_packs_encode_test() ->
-    Rec = #'minecraft:select_known_packs'{known_packs = [["minecraft", "core", "1.21"]]},
+    Rec = #packet_records:'minecraft:select_known_packs'{known_packs = [["minecraft", "core", "1.21"]]},
     {Enc, _} = player:encode_message('minecraft:select_known_packs', Rec, undefined),
     ?assertEqual({'minecraft:select_known_packs', [[["minecraft", "core", "1.21"]]]}, Enc).
 
 set_chunk_cache_center_encode_test() ->
-    Rec = #'minecraft:set_chunk_cache_center'{chunk_x = 5, chunk_z = -10},
+    Rec = #packet_records:'minecraft:set_chunk_cache_center'{chunk_x = 5, chunk_z = -10},
     {Enc, _} = player:encode_message('minecraft:set_chunk_cache_center', Rec, undefined),
     ?assertEqual({'minecraft:set_chunk_cache_center', [5, -10]}, Enc),
     EncodedBytes = encode:encode_message(Enc, 'minecraft:set_chunk_cache_center', 5),
     ?assertEqual(<<94, 5, 246, 255, 255, 255, 15>>, EncodedBytes).
-
-
-
-
-
-
-
-
-
-
-
-
-
-

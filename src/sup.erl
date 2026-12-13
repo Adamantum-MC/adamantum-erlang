@@ -26,16 +26,25 @@ start_link() ->
 %%                  type => worker(),       % optional
 %%                  modules => modules()}   % optional
 init([]) ->
-    {ok, {{one_for_all, 0, 1},[
-					{pg,
-						{pg, start_link, [minecraft_players]},
-						permanent, 5000, worker, [pg]},
-			       {world_manager,
-						{world_manager, start_link, []},
-						permanent, 5000, worker, [world_manager]},
-			       {listen,
-						{listen, start_link, [listen, {25565}]},
-						permanent, brutal_kill, worker, [listen]}
-			      ]}}.
+    {ok, {{one_for_all, 0, 1}, [
+        {pg,
+            {pg, start_link, [minecraft_players]},
+            permanent, 5000, worker, [pg]},
+        {wg_config_init,
+            {wg_config, start_link, []},
+            transient, 5000, worker, [wg_config]},
+        {chunk_sup,
+            {chunk_sup, start_link, []},
+            permanent, infinity, supervisor, [chunk_sup]},
+        {world_manager,
+            {world_manager, start_link, []},
+            permanent, 5000, worker, [world_manager]},
+        {wg_scheduler,
+            {wg_scheduler, start_link, []},
+            permanent, 5000, worker, [wg_scheduler]},
+        {listen,
+            {listen, start_link, [listen, {25565}]},
+            permanent, brutal_kill, worker, [listen]}
+    ]}}.
 
 %% internal functions
