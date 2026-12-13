@@ -156,8 +156,10 @@ msg_to_record(Msg) ->
 
         {'minecraft:container_set_content', [WindowId, StateId, SlotData, CarriedItem]} ->
             SlotData2 = case SlotData of
-                #packet_records:prefixed_array{prefixed_array = Arr} -> Arr;
-                _ -> SlotData
+                #packet_records:prefixed_array{prefixed_array = Arr} ->
+                    [S || #packet_records:slot{} = S <- Arr];
+                _ ->
+                    SlotData
             end,
             #packet_records:'minecraft:container_set_content'{
                 window_id = decode:extract_value(WindowId),
@@ -169,7 +171,7 @@ msg_to_record(Msg) ->
             ChangedSlots2 = case ChangedSlots of
                 #packet_records:prefixed_array{prefixed_array = Arr} ->
                     [{decode:extract_value(SlotNum), HashedSlot}
-                     || {SlotNum, HashedSlot} <- Arr];
+                     || {SlotNum, #packet_records:hashed_slot{} = HashedSlot} <- Arr];
                 _ ->
                     ChangedSlots
             end,

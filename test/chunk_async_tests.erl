@@ -116,10 +116,7 @@ test_inflight_dedup() ->
     end),
     chunk_manager:request_chunk(ChunkPid, Sub2),
 
-    wait_until(fun() ->
-        {state, 2, 3, generating, undefined, _, _, _, Waiters, Subs} = sys:get_state(ChunkPid),
-        length(Waiters) =:= 2 andalso length(Subs) =:= 2
-    end),
+    wait_chunk_queues(ChunkPid, 2, 3, 2, 2),
 
     WorkerPid ! release,
 
@@ -168,16 +165,10 @@ test_fifo_queued_ops() ->
 
     %% Queue set_block first, wait until chunk_manager has recorded it, then queue get_block.
     SetCaller = spawn_caller(fun() -> chunk_manager:set_block(ChunkPid, 3, 64, 4, 42) end),
-    wait_until(fun() ->
-        {state, 0, 0, generating, undefined, _, _, _, Waiters, _} = sys:get_state(ChunkPid),
-        length(Waiters) =:= 1
-    end),
+    wait_chunk_queues(ChunkPid, 0, 0, 1, any),
 
     GetCaller = spawn_caller(fun() -> chunk_manager:get_block(ChunkPid, 3, 64, 4) end),
-    wait_until(fun() ->
-        {state, 0, 0, generating, undefined, _, _, _, Waiters, _} = sys:get_state(ChunkPid),
-        length(Waiters) =:= 2
-    end),
+    wait_chunk_queues(ChunkPid, 0, 0, 2, any),
 
     WorkerPid ! release,
 
@@ -209,10 +200,7 @@ test_generator_crash_and_retry() ->
 
     world_manager:request_chunk(4, 4, TestPid),
     SyncWaiter = spawn_caller(fun() -> chunk_manager:get_chunk(ChunkPid) end),
-    wait_until(fun() ->
-        {state, 4, 4, generating, undefined, _, _, _, Waiters, Subs} = sys:get_state(ChunkPid),
-        length(Waiters) =:= 1 andalso length(Subs) =:= 1
-    end),
+    wait_chunk_queues(ChunkPid, 4, 4, 1, 1),
 
     Worker1 ! crash_now,
 
@@ -308,6 +296,17 @@ await_caller(Ref) ->
     after 5000 ->
         error(caller_timeout)
     end.
+
+wait_chunk_queues(ChunkPid, ExpectedCX, ExpectedCZ, ExpectedWaiters, ExpectedSubs) ->
+    wait_until(fun() ->
+        State = sys:get_state(ChunkPid),
+        ExpectedCX =:= records:get(chunk_x, State) andalso
+            ExpectedCZ =:= records:get(chunk_z, State) andalso
+            generating =:= records:get(status, State) andalso
+            undefined =:= records:get(chunk, State) andalso
+            length(records:get(waiters, State)) =:= ExpectedWaiters andalso
+            (ExpectedSubs =:= any orelse length(records:get(subscribers, State)) =:= ExpectedSubs)
+    end).
 
 wait_until(Pred) ->
     wait_until(Pred, 100).

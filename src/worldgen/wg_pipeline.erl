@@ -101,9 +101,9 @@ run_noise_stage(
     Opts
 ) when is_map(Opts) ->
     {DensityGrid, AquiferInputs} = case maps:find(noise_backend, Opts) of
-        {ok, BackendMod} ->
+        {ok, BackendMod} when is_atom(BackendMod) ->
             wg_noise_backend:evaluate_chunk(BackendMod, SeedConfig, ChunkX, ChunkZ);
-        error ->
+        _ ->
             wg_noise_backend:evaluate_chunk(SeedConfig, ChunkX, ChunkZ)
     end,
     Air = air_state_id(),

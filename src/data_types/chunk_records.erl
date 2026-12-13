@@ -19,7 +19,7 @@
     palette_index_to_id :: palette(),
     palette_id_to_index :: palette(),
     top_index :: non_neg_integer(),
-    data :: binary() | array:array(non_neg_integer()) | tuple()
+    data :: array:array(non_neg_integer())
 }.
 %% Chunk Section Record
 -record #chunk_section{
@@ -34,7 +34,7 @@
     z :: integer(),
     min_y :: integer(),
     max_y :: integer(),
-    chunk_sections :: maps:map(integer(), #chunk_section{})
+    chunk_sections :: #{integer() => #chunk_section{}}
 }.
 
 -record #'minecraft:level_chunk_with_light'{

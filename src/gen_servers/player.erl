@@ -20,37 +20,37 @@
 -define(PG_ONLINE, online_players).
 %% Players standing in a chunk: {chunk, ChunkX, ChunkZ}
 
--record(state, {
+-record #state{
     listen_pid,
     listen_socket,
-    player_socket,
+    player_socket = undefined,
     queue,
     state_of_play,
-    uuid,
-    username,
-    keep_alive,
-    teleport_id,
+    uuid = undefined,
+    username = undefined,
+    keep_alive = undefined,
+    teleport_id = undefined,
     chunk_managers = [],
     render_distance = 12,
     current_chunk = {0,0},
     player_data,
     inventories,
     current_slot,
-    entity_id,
+    entity_id = undefined,
     pending_state_updates = #{},
     pending_events = [],
-    loaded_entities = sets:new(),
+    loaded_entities,
     %% Entity ids we have already sent spawn_existing_player to (mutual intro).
-    introduced_to = sets:new(),
+    introduced_to,
     %% Container / inventory protocol state (see SPEC.md Set Container Content)
     container_state_id = 0,   %% last State ID sent to the client
     carried_item,             %% cursor item (#slot{}), set at init
     open_window_id = 0,       %% 0 = player inventory; other IDs for open screens
-    drag_state,               %% undefined | {left|right|middle, [Slot]} for mode 5
+    drag_state = undefined,   %% undefined | {left|right|middle, [Slot]} for mode 5
     game_mode = 1,            %% 0 survival, 1 creative, 2 adventure, 3 spectator
     %% player_action digging (SPEC.md): undefined | #position{} being dug
     digging = undefined
-}).
+}.
 
 %% api
 get_name() ->
@@ -1002,14 +1002,14 @@ move_chunk_group({OldX, OldZ}, {NewX, NewZ}) ->
 
 notify_scheduler_player_chunk(ChunkCoords) ->
     case whereis(wg_scheduler) of
-        undefined -> ok;
-        Pid -> wg_scheduler:update_player_chunk(Pid, self(), ChunkCoords)
+        Pid when is_pid(Pid) -> wg_scheduler:update_player_chunk(Pid, self(), ChunkCoords);
+        _ -> ok
     end.
 
 notify_scheduler_player_left() ->
     case whereis(wg_scheduler) of
-        undefined -> ok;
-        Pid -> wg_scheduler:remove_player(Pid, self())
+        Pid when is_pid(Pid) -> wg_scheduler:remove_player(Pid, self());
+        _ -> ok
     end.
 
 online_player_pids() ->

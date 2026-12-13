@@ -7,7 +7,7 @@
 -export([init/1, handle_call/3, handle_cast/2, handle_info/2, terminate/2, code_change/3]).
 -export([setup/0, clear_player_table/0, insert_player/1, get_player/1,
          check_if_player_exists/1, delete_player/1]).
--record(state, {dummy}).
+-record #state{dummy}.
 
 %% ---------------------------------------------------------------------------
 %% Mnesia helpers (mirror world_manager)

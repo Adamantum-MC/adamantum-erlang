@@ -115,7 +115,10 @@ init() ->
 
 -spec init(map()) -> ok | {error, term()}.
 init(Opts) when is_map(Opts) ->
-    TagsDir = maps:get(tags_dir, Opts, ?DEFAULT_TAGS_DIR),
+    TagsDir = case maps:find(tags_dir, Opts) of
+        {ok, D} when is_list(D); is_binary(D) -> D;
+        _ -> ?DEFAULT_TAGS_DIR
+    end,
     Table = build_table(TagsDir),
     case persistent_term:get(?PT_KEY, undefined) of
         Table ->
@@ -794,19 +797,23 @@ find_json_files(Dir) ->
 parse_tag_file(FilePath, BaseDir) ->
     Rel = relative_path(FilePath, BaseDir),
     Root = filename:rootname(Rel),
-    TagName = unicode:characters_to_binary("minecraft:" ++ normalize_slashes(Root)),
-    case file:read_file(FilePath) of
-        {ok, Bin} ->
-            try json:decode(Bin) of
-                #{<<"values">> := Values} when is_list(Values) ->
-                    Parsed = lists:filtermap(fun extract_tag_value/1, Values),
-                    {ok, TagName, Parsed};
-                _ ->
+    case unicode:characters_to_binary("minecraft:" ++ normalize_slashes(Root)) of
+        TagName when is_binary(TagName) ->
+            case file:read_file(FilePath) of
+                {ok, Bin} ->
+                    try json:decode(Bin) of
+                        #{<<"values">> := Values} when is_list(Values) ->
+                            Parsed = lists:filtermap(fun extract_tag_value/1, Values),
+                            {ok, TagName, Parsed};
+                        _ ->
+                            error
+                    catch
+                        _:_ -> error
+                    end;
+                {error, _} ->
                     error
-            catch
-                _:_ -> error
             end;
-        {error, _} ->
+        _ ->
             error
     end.
 
@@ -850,5 +857,7 @@ strip_prefix([H | T1], [H | T2]) ->
 strip_prefix(_, Rest) ->
     filename:join(Rest).
 
-normalize_slashes(Str) ->
-    [case C of $\\ -> $/; _ -> C end || C <- Str].
+normalize_slashes(Str) when is_list(Str) ->
+    [case C of $\\ -> $/; _ -> C end || C <- Str];
+normalize_slashes(Bin) when is_binary(Bin) ->
+    normalize_slashes(binary_to_list(Bin)).

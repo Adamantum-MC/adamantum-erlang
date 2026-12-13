@@ -26,6 +26,32 @@
 -define(DEFAULT_OVERWORLD_PATH, "registry/worldgen/noise_settings/overworld.json").
 -define(DEFAULT_NOISE_DIR, "registry/worldgen/noise").
 
+-type overworld_map() :: #{
+    min_y := integer(),
+    height := pos_integer(),
+    size_horizontal := pos_integer(),
+    size_vertical := pos_integer(),
+    cell_width := pos_integer(),
+    cell_height := pos_integer(),
+    sea_level := integer(),
+    aquifers_enabled := boolean(),
+    ore_veins_enabled := boolean(),
+    legacy_random_source := boolean(),
+    disable_mob_generation := boolean(),
+    default_block := binary(),
+    default_fluid := binary(),
+    default_fluid_properties := #{binary() => binary()}
+}.
+
+-type config_map() :: #{
+    seed := integer(),
+    max_workers := pos_integer(),
+    overworld := overworld_map(),
+    noise_params := #{binary() => #worldgen_records:wg_noise_params{}},
+    noise_backend := module(),
+    seed_configs := #{atom() => #worldgen_records:wg_seed_config{}}
+}.
+
 -doc """
 Supervisor entry point for boot-once initialization.
 
@@ -42,7 +68,10 @@ start_link() ->
 -doc "Default worker cap leaving one scheduler responsive for player ticks and I/O.".
 -spec default_max_workers() -> pos_integer().
 default_max_workers() ->
-    max(1, erlang:system_info(schedulers_online) - 1).
+    case erlang:system_info(schedulers_online) - 1 of
+        N when is_integer(N), N >= 1 -> N;
+        _ -> 1
+    end.
 
 -doc "Initialize worldgen configuration using application environment defaults.".
 -spec init() -> ok | {error, term()}.
@@ -69,8 +98,8 @@ init(Opts) when is_map(Opts) ->
         NoiseBackend = resolve_noise_backend(Opts),
         OverworldPath = resolve_overworld_path(Opts),
         NoiseDir = resolve_noise_dir(Opts),
-        Overworld = load_overworld_settings_or_throw(OverworldPath),
-        ok = validate_overworld_settings(Overworld),
+        OverworldRaw = load_overworld_settings_or_throw(OverworldPath),
+        Overworld = validate_overworld_settings(OverworldRaw),
         NoiseParams = load_noise_params_or_throw(NoiseDir),
         BlockOpts = case Opts of
        #{tags_dir := TagsDir} ->
@@ -106,7 +135,7 @@ is_initialized() ->
     persistent_term:get(?PT_KEY, undefined) =/= undefined.
 
 -doc "Return the full worldgen configuration map.".
--spec get() -> map().
+-spec get() -> config_map().
 get() ->
     case persistent_term:get(?PT_KEY, undefined) of
         undefined -> error(wg_config_not_initialized);
@@ -116,17 +145,20 @@ get() ->
 -doc "Return the configured world seed.".
 -spec seed() -> integer().
 seed() ->
-    maps:get(seed, get()).
+    #{seed := Seed} = get(),
+    Seed.
 
 -doc "Return the configured maximum concurrent generation workers.".
 -spec max_workers() -> pos_integer().
 max_workers() ->
-    maps:get(max_workers, get()).
+    #{max_workers := MaxWorkers} = get(),
+    MaxWorkers.
 
 -doc "Return the overworld `noise_settings` metadata map.".
--spec overworld() -> map().
+-spec overworld() -> overworld_map().
 overworld() ->
-    maps:get(overworld, get()).
+    #{overworld := Overworld} = get(),
+    Overworld.
 
 -doc "Return the `#wg_seed_config{}` for the overworld dimension.".
 -spec seed_config() -> #worldgen_records:wg_seed_config{}.
@@ -136,7 +168,7 @@ seed_config() ->
 -doc "Return the `#wg_seed_config{}` for the requested dimension.".
 -spec seed_config(atom()) -> #worldgen_records:wg_seed_config{}.
 seed_config(Dimension) ->
-    SeedConfigs = maps:get(seed_configs, get()),
+    #{seed_configs := SeedConfigs} = get(),
     case SeedConfigs of
        #{Dimension := SeedConfig} ->
            SeedConfig;
@@ -149,7 +181,8 @@ Return all loaded `#wg_noise_params{}` keyed by `<<"minecraft:...">>`.
 """.
 -spec noise_params() -> #{binary() => #worldgen_records:wg_noise_params{}}.
 noise_params() ->
-    maps:get(noise_params, get()).
+    #{noise_params := NoiseParams} = get(),
+    NoiseParams.
 
 -doc "Return a single `#wg_noise_params{}` by name or raise an error.".
 -spec noise_params(binary()) -> #worldgen_records:wg_noise_params{}.
@@ -165,7 +198,8 @@ noise_params(Name) when is_binary(Name) ->
 -doc "Return the configured noise/density backend module.".
 -spec noise_backend() -> module().
 noise_backend() ->
-    maps:get(noise_backend, get()).
+    #{noise_backend := NoiseBackend} = get(),
+    NoiseBackend.
 
 %%====================================================================
 %% Internal helpers
@@ -178,9 +212,9 @@ resolve_seed(Opts) ->
        #{} ->
            application:get_env(adamantum, world_seed, 0)
    end,
-    case is_integer(Seed) of
-        true -> Seed;
-        false -> throw({invalid_config, {invalid_seed, Seed}})
+    case Seed of
+        N when is_integer(N) -> N;
+        _ -> throw({invalid_config, {invalid_seed, Seed}})
     end.
 
 resolve_max_workers(Opts) ->
@@ -190,9 +224,9 @@ resolve_max_workers(Opts) ->
        #{} ->
            application:get_env(adamantum, wg_max_workers, default_max_workers())
    end,
-    case is_integer(MaxWorkers) andalso MaxWorkers >= 1 of
-        true -> MaxWorkers;
-        false -> throw({invalid_config, {invalid_max_workers, MaxWorkers}})
+    case MaxWorkers of
+        N when is_integer(N), N >= 1 -> N;
+        _ -> throw({invalid_config, {invalid_max_workers, MaxWorkers}})
     end.
 
 resolve_noise_backend(Opts) ->
@@ -202,36 +236,44 @@ resolve_noise_backend(Opts) ->
        #{} ->
            application:get_env(adamantum, wg_noise_backend, wg_noise_chunk)
    end,
-    case is_atom(Backend) of
-        false ->
-            throw({invalid_config, {invalid_noise_backend, Backend}});
-        true ->
-            case code:ensure_loaded(Backend) of
-                {module, Backend} ->
-                    case erlang:function_exported(Backend, evaluate_chunk, 3) of
-                        true -> Backend;
-                        false -> throw({invalid_config, {invalid_noise_backend, Backend}})
+    case Backend of
+        BackendMod when is_atom(BackendMod) ->
+            case code:ensure_loaded(BackendMod) of
+                {module, BackendMod} ->
+                    case erlang:function_exported(BackendMod, evaluate_chunk, 3) of
+                        true -> BackendMod;
+                        false -> throw({invalid_config, {invalid_noise_backend, BackendMod}})
                     end;
                 {error, Reason} ->
-                    throw({invalid_config, {invalid_noise_backend, Backend, Reason}})
-            end
+                    throw({invalid_config, {invalid_noise_backend, BackendMod, Reason}})
+            end;
+        _ ->
+            throw({invalid_config, {invalid_noise_backend, Backend}})
     end.
 
 resolve_overworld_path(Opts) ->
-    case Opts of
-       #{overworld_settings_path := Path} ->
-           Path;
+    Path = case Opts of
+       #{overworld_settings_path := P} ->
+           P;
        #{} ->
            application:get_env(adamantum, wg_overworld_settings_path, ?DEFAULT_OVERWORLD_PATH)
-   end.
+   end,
+    case Path of
+        P0 when is_list(P0); is_binary(P0) -> P0;
+        _ -> throw({invalid_config, {invalid_overworld_settings_path, Path}})
+    end.
 
 resolve_noise_dir(Opts) ->
-    case Opts of
-       #{noise_dir := Dir} ->
-           Dir;
+    Dir = case Opts of
+       #{noise_dir := D} ->
+           D;
        #{} ->
            application:get_env(adamantum, wg_noise_dir, ?DEFAULT_NOISE_DIR)
-   end.
+   end,
+    case Dir of
+        D0 when is_list(D0); is_binary(D0) -> D0;
+        _ -> throw({invalid_config, {invalid_noise_dir, Dir}})
+    end.
 
 load_overworld_settings_or_throw(Path) ->
     case load_overworld_settings(Path) of
@@ -255,36 +297,58 @@ load_overworld_settings(Path) ->
             {error, {read_overworld_settings_failed, Path, Reason}}
     end.
 
-extract_overworld_settings(Json) ->
-    Noise = maps:get(<<"noise">>, Json),
-    SizeH = maps:get(<<"size_horizontal">>, Noise),
-    SizeV = maps:get(<<"size_vertical">>, Noise),
-    DefaultBlockMap = maps:get(<<"default_block">>, Json),
-    DefaultFluidMap = maps:get(<<"default_fluid">>, Json),
-    FluidPropsRaw = maps:get(<<"Properties">>, DefaultFluidMap, #{}),
+extract_overworld_settings(#{
+    <<"noise">> := #{
+        <<"min_y">> := MinY,
+        <<"height">> := Height,
+        <<"size_horizontal">> := SizeH,
+        <<"size_vertical">> := SizeV
+    },
+    <<"sea_level">> := SeaLevel,
+    <<"aquifers_enabled">> := AquifersEnabled,
+    <<"ore_veins_enabled">> := OreVeinsEnabled,
+    <<"legacy_random_source">> := LegacyRandom,
+    <<"disable_mob_generation">> := DisableMobGen,
+    <<"default_block">> := #{<<"Name">> := DefaultBlockName},
+    <<"default_fluid">> := #{<<"Name">> := DefaultFluidName} = DefaultFluidMap
+})
+  when is_integer(MinY), is_integer(Height), is_integer(SizeH), is_integer(SizeV),
+       is_integer(SeaLevel),
+       is_boolean(AquifersEnabled), is_boolean(OreVeinsEnabled),
+       is_boolean(LegacyRandom), is_boolean(DisableMobGen),
+       is_binary(DefaultBlockName), is_binary(DefaultFluidName) ->
+    FluidPropsRaw = case maps:get(<<"Properties">>, DefaultFluidMap, #{}) of
+        M when is_map(M) -> M;
+        _ -> #{}
+    end,
     FluidProps = maps:fold(
-        fun(K, V, Acc) ->
-            Acc#{binary:copy(K) => binary:copy(V)}
+        fun
+            (K, V, Acc) when is_binary(K), is_binary(V) ->
+                Acc#{binary:copy(K) => binary:copy(V)};
+            (_, _, Acc) ->
+                Acc
         end,
         #{},
         FluidPropsRaw
     ),
     {ok, #{
-        min_y => maps:get(<<"min_y">>, Noise),
-        height => maps:get(<<"height">>, Noise),
+        min_y => MinY,
+        height => Height,
         size_horizontal => SizeH,
         size_vertical => SizeV,
         cell_width => SizeH * 4,
         cell_height => SizeV * 4,
-        sea_level => maps:get(<<"sea_level">>, Json),
-        aquifers_enabled => maps:get(<<"aquifers_enabled">>, Json),
-        ore_veins_enabled => maps:get(<<"ore_veins_enabled">>, Json),
-        legacy_random_source => maps:get(<<"legacy_random_source">>, Json),
-        disable_mob_generation => maps:get(<<"disable_mob_generation">>, Json),
-        default_block => binary:copy(maps:get(<<"Name">>, DefaultBlockMap)),
-        default_fluid => binary:copy(maps:get(<<"Name">>, DefaultFluidMap)),
+        sea_level => SeaLevel,
+        aquifers_enabled => AquifersEnabled,
+        ore_veins_enabled => OreVeinsEnabled,
+        legacy_random_source => LegacyRandom,
+        disable_mob_generation => DisableMobGen,
+        default_block => binary:copy(DefaultBlockName),
+        default_fluid => binary:copy(DefaultFluidName),
         default_fluid_properties => FluidProps
-    }}.
+    }};
+extract_overworld_settings(Json) ->
+    {error, {invalid_overworld_json, Json}}.
 
 validate_overworld_settings(#{
     min_y := MinY,
@@ -293,7 +357,7 @@ validate_overworld_settings(#{
     size_vertical := SizeV,
     cell_width := CellW,
     cell_height := CellH
-}) ->
+} = Overworld) ->
     Valid =
         is_integer(MinY) andalso (MinY rem 16 =:= 0) andalso
         is_integer(Height) andalso (Height > 0) andalso (Height rem 16 =:= 0) andalso
@@ -302,9 +366,19 @@ validate_overworld_settings(#{
         (CellW > 0) andalso (16 rem CellW =:= 0) andalso
         (CellH > 0) andalso (Height rem CellH =:= 0),
     case Valid of
-        true ->
-            ok;
-        false ->
+        true when is_integer(Height), Height > 0,
+                  is_integer(SizeH), SizeH > 0,
+                  is_integer(SizeV), SizeV > 0,
+                  is_integer(CellW), CellW > 0,
+                  is_integer(CellH), CellH > 0 ->
+            Overworld#{
+                height => Height,
+                size_horizontal => SizeH,
+                size_vertical => SizeV,
+                cell_width => CellW,
+                cell_height => CellH
+            };
+        _ ->
             throw({invalid_config, {invalid_dimension_settings, #{
                 min_y => MinY,
                 height => Height,
@@ -355,7 +429,10 @@ find_json_files(Dir) ->
 load_single_noise_file(FilePath, BaseDir) ->
     RelPath = relative_path(FilePath, BaseDir),
     Root = filename:rootname(RelPath),
-    Key = binary:copy(unicode:characters_to_binary("minecraft:" ++ normalize_slashes(Root))),
+    Key = case unicode:characters_to_binary("minecraft:" ++ normalize_slashes(Root)) of
+        BinKey when is_binary(BinKey) -> binary:copy(BinKey);
+        OtherKey -> throw({invalid_config, {invalid_noise_filename, FilePath, OtherKey}})
+    end,
     case file:read_file(FilePath) of
         {ok, Bin} ->
             try json:decode(Bin) of
@@ -394,8 +471,10 @@ strip_prefix([H | T1], [H | T2]) ->
 strip_prefix(_, Rest) ->
     filename:join(Rest).
 
-normalize_slashes(Str) ->
-    [case C of $\\ -> $/; _ -> C end || C <- Str].
+normalize_slashes(Str) when is_list(Str) ->
+    [case C of $\\ -> $/; _ -> C end || C <- Str];
+normalize_slashes(Bin) when is_binary(Bin) ->
+    normalize_slashes(binary_to_list(Bin)).
 
 build_seed_config(Dimension, Seed, #{
     min_y := MinY,

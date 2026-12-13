@@ -60,7 +60,7 @@ Provides:
 -type lease_mode() :: none | single | region_3x3.
 -type priority_spec() :: auto | number().
 
--record(job, {
+-record #job{
     ref :: reference(),
     coords :: coords(),
     work_fun :: fun(() -> term()),
@@ -72,22 +72,22 @@ Provides:
     stage :: atom(),
     seq :: non_neg_integer(),
     tree_key :: {number(), non_neg_integer()}
-}).
+}.
 
--record(active_worker, {
+-record #active_worker{
     ref :: reference(),
     worker_pid :: pid(),
     worker_mon :: reference(),
     owner :: pid(),
     owner_mon :: reference(),
     lease_coords :: [coords()]
-}).
+}.
 
--record(state, {
+-record #state{
     max_workers :: pos_integer(),
     seq = 0 :: non_neg_integer(),
     queued_jobs = #{} :: #{reference() => #job{}},
-    priority_tree = gb_trees:empty() :: gb_trees:tree({number(), non_neg_integer()}, reference()),
+    priority_tree :: gb_trees:tree({number(), non_neg_integer()}, reference()),
     queue_dirty = false :: boolean(),
     active_workers = #{} :: #{reference() => #active_worker{}},
     worker_mon_to_job = #{} :: #{reference() => reference()},
@@ -96,7 +96,7 @@ Provides:
     player_chunks = #{} :: #{pid() => coords()},
     player_mons = #{} :: #{pid() => reference()},
     player_mon_to_pid = #{} :: #{reference() => pid()}
-}).
+}.
 
 %%====================================================================
 %% Lifecycle & Config API
@@ -106,11 +106,11 @@ Provides:
 default_max_workers() ->
     wg_config:default_max_workers().
 
--spec start_link() -> {ok, pid()} | {error, term()}.
+-spec start_link() -> {ok, pid()} | ignore | {error, term()}.
 start_link() ->
     start_link(#{}).
 
--spec start_link(map()) -> {ok, pid()} | {error, term()}.
+-spec start_link(map()) -> {ok, pid()} | ignore | {error, term()}.
 start_link(Opts) when is_map(Opts) ->
     gen_server:start_link({local, ?SERVER}, ?MODULE, [Opts], []).
 
@@ -130,11 +130,14 @@ stop(ServerRef) ->
 submit(Coords, WorkFun) ->
     submit(?SERVER, Coords, WorkFun, #{}).
 
--spec submit(coords() | gen_server:server_ref(), coords() | fun(() -> term()), fun(() -> term()) | map()) ->
-    {ok, reference()}.
-submit(Coords, WorkFun, Opts) when is_tuple(Coords), is_function(WorkFun, 0), is_map(Opts) ->
+-spec submit
+    (coords(), fun(() -> term()), map()) -> {ok, reference()};
+    (gen_server:server_ref(), coords(), fun(() -> term())) -> {ok, reference()}.
+submit({CX, CZ} = Coords, WorkFun, Opts)
+  when is_integer(CX), is_integer(CZ), is_function(WorkFun, 0), is_map(Opts) ->
     submit(?SERVER, Coords, WorkFun, Opts);
-submit(ServerRef, Coords, WorkFun) when is_tuple(Coords), is_function(WorkFun, 0) ->
+submit(ServerRef, {CX, CZ} = Coords, WorkFun)
+  when is_integer(CX), is_integer(CZ), is_function(WorkFun, 0) ->
     submit(ServerRef, Coords, WorkFun, #{}).
 
 -spec submit(gen_server:server_ref(), coords(), fun(() -> term()), map()) -> {ok, reference()}.
@@ -200,7 +203,7 @@ stats(ServerRef) ->
 init([Opts]) ->
     case resolve_max_workers(Opts) of
         {ok, MaxWorkers} ->
-            {ok, #state{max_workers = MaxWorkers}};
+            {ok, #state{max_workers = MaxWorkers, priority_tree = gb_trees:empty()}};
         {error, Reason} ->
             {stop, Reason}
     end.
@@ -336,9 +339,9 @@ resolve_max_workers(Opts) ->
                     end
             end
     end,
-    case is_integer(Val) andalso Val >= 1 of
-        true -> {ok, Val};
-        false -> {error, {invalid_max_workers, Val}}
+    case Val of
+        N when is_integer(N), N >= 1 -> {ok, N};
+        _ -> {error, {invalid_max_workers, Val}}
     end.
 
 validate_lease(none) -> ok;
@@ -364,7 +367,7 @@ compute_priority(auto, {CX, CZ}, PlayerChunks) ->
         0 ->
             0;
         _ ->
-            maps:fold(
+            Res = maps:fold(
                 fun(_Pid, {PX, PZ}, MinDist) ->
                     DX = CX - PX,
                     DZ = CZ - PZ,
@@ -377,7 +380,11 @@ compute_priority(auto, {CX, CZ}, PlayerChunks) ->
                 end,
                 undefined,
                 PlayerChunks
-            )
+            ),
+            case Res of
+                undefined -> 0;
+                MinDist -> MinDist
+            end
     end.
 
 handle_update_player_chunk(PlayerPid, Coords, State) ->
@@ -400,12 +407,12 @@ handle_update_player_chunk(PlayerPid, Coords, State) ->
     end.
 
 handle_remove_player(PlayerPid, State) ->
-    case maps:take(PlayerPid, State#state.player_mons) of
-        {PMon, NewPlayerMons} ->
+    case maps:find(PlayerPid, State#state.player_mons) of
+        {ok, PMon} ->
             erlang:demonitor(PMon, [flush]),
             State#state{
                 player_chunks = maps:remove(PlayerPid, State#state.player_chunks),
-                player_mons = NewPlayerMons,
+                player_mons = maps:remove(PlayerPid, State#state.player_mons),
                 player_mon_to_pid = maps:remove(PMon, State#state.player_mon_to_pid),
                 queue_dirty = map_size(State#state.queued_jobs) > 0
             };
@@ -529,22 +536,22 @@ handle_worker_down(JobRef, Reason, State) ->
     end.
 
 cancel_job(JobRef, State) ->
-    case maps:take(JobRef, State#state.queued_jobs) of
-        {#job{owner_mon = OMon, tree_key = TreeKey}, NewQueued} ->
+    case maps:find(JobRef, State#state.queued_jobs) of
+        {ok, #job{owner_mon = OMon, tree_key = TreeKey}} ->
             erlang:demonitor(OMon, [flush]),
             State#state{
-                queued_jobs = NewQueued,
+                queued_jobs = maps:remove(JobRef, State#state.queued_jobs),
                 priority_tree = gb_trees:delete_any(TreeKey, State#state.priority_tree),
                 owner_mon_to_job = maps:remove(OMon, State#state.owner_mon_to_job)
             };
         error ->
-            case maps:take(JobRef, State#state.active_workers) of
-                {#active_worker{worker_pid = WPid, worker_mon = WMon, owner_mon = OMon, lease_coords = LCoords}, NewActive} ->
+            case maps:find(JobRef, State#state.active_workers) of
+                {ok, #active_worker{worker_pid = WPid, worker_mon = WMon, owner_mon = OMon, lease_coords = LCoords}} ->
                     erlang:demonitor(WMon, [flush]),
                     exit(WPid, kill),
                     erlang:demonitor(OMon, [flush]),
                     State#state{
-                        active_workers = NewActive,
+                        active_workers = maps:remove(JobRef, State#state.active_workers),
                         worker_mon_to_job = maps:remove(WMon, State#state.worker_mon_to_job),
                         owner_mon_to_job = maps:remove(OMon, State#state.owner_mon_to_job),
                         leased_chunks = release_leases(LCoords, State#state.leased_chunks)

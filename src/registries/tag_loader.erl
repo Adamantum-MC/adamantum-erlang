@@ -66,12 +66,12 @@ parse_tag_file(FilePath, BaseDir) ->
     RelPath = relative_path(FilePath, BaseDir),
     Parts = filename:split(RelPath),
     case Parts of
-        ["worldgen", RegSub | TagPathParts] ->
+        ["worldgen", RegSub | TagPathParts] when is_list(RegSub) ->
             RegId = "minecraft:worldgen/" ++ RegSub,
             TagSubPath = filename:join(TagPathParts),
             TagId = "minecraft:" ++ filename:rootname(TagSubPath),
             read_values_from_json(FilePath, RegId, TagId);
-        [RegSub | TagPathParts] when length(TagPathParts) > 0 ->
+        [RegSub | TagPathParts] when is_list(RegSub), length(TagPathParts) > 0 ->
             RegId = "minecraft:" ++ RegSub,
             TagSubPath = filename:join(TagPathParts),
             TagId = "minecraft:" ++ filename:rootname(TagSubPath),
@@ -92,8 +92,12 @@ read_values_from_json(FilePath, RegId, TagId) ->
     case file:read_file(FilePath) of
         {ok, Bin} ->
             try
-                JsonMap = json:decode(Bin),
-                RawValues = maps:get(<<"values">>, JsonMap, []),
+                JsonMap = case json:decode(Bin) of
+                    M when is_map(M) -> M
+                end,
+                RawValues = case maps:get(<<"values">>, JsonMap, []) of
+                    L when is_list(L) -> L
+                end,
                 Values = [ extract_value_str(V) || V <- RawValues ],
                 {true, {RegId, TagId, Values}}
             catch
@@ -187,15 +191,27 @@ load_vanilla_registries_map() ->
     case file:read_file(FilePath) of
         {ok, Bin} ->
             try
-                JsonMap = json:decode(Bin),
-                maps:fold(fun(RegKeyBin, RegData, Acc1) ->
-                    RegIdStr = binary_to_list(RegKeyBin),
-                    Entries = maps:get(<<"entries">>, RegData, #{}),
-                    maps:fold(fun(EntryKeyBin, EntryData, Acc2) ->
-                        EntryIdStr = binary_to_list(EntryKeyBin),
-                        ProtoId = maps:get(<<"protocol_id">>, EntryData, 0),
-                        maps:put({RegIdStr, EntryIdStr}, ProtoId, Acc2)
-                    end, Acc1, Entries)
+                JsonMap = case json:decode(Bin) of
+                    M when is_map(M) -> M;
+                    _ -> #{}
+                end,
+                maps:fold(fun
+                    (RegKeyBin, RegData, Acc1) when is_binary(RegKeyBin), is_map(RegData) ->
+                        RegIdStr = binary_to_list(RegKeyBin),
+                        Entries = case maps:get(<<"entries">>, RegData, #{}) of
+                            E when is_map(E) -> E;
+                            _ -> #{}
+                        end,
+                        maps:fold(fun
+                            (EntryKeyBin, EntryData, Acc2) when is_binary(EntryKeyBin), is_map(EntryData) ->
+                                EntryIdStr = binary_to_list(EntryKeyBin),
+                                ProtoId = maps:get(<<"protocol_id">>, EntryData, 0),
+                                maps:put({RegIdStr, EntryIdStr}, ProtoId, Acc2);
+                            (_, _, Acc2) ->
+                                Acc2
+                        end, Acc1, Entries);
+                    (_, _, Acc1) ->
+                        Acc1
                 end, #{}, JsonMap)
             catch
                 _:_ -> #{}

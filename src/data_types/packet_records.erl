@@ -183,7 +183,7 @@
 -type varint() :: integer().
 -type varlong() :: integer().
 -type optional(V) :: V | undefined.
--type nbt() :: list().
+-type nbt() :: [nbt:nbt_tag()].
 -type bitset() :: integer().
 -type array(V) :: list(V).
 -type byte_array() :: binary().
@@ -228,7 +228,7 @@
 			 component_map:: text_component()
 			}.
 -record #json_text_component{
-			      json_component_map:: text_component()
+			      json_component_map:: text_component() | json:decode_value()
 			     }.
 -record #identifier{
 		     identifier:: local_identifier()
@@ -296,7 +296,7 @@
 		  id_or_x :: any()
 		 }.
 -record #id_set{
-		 id_set:: array(varint())
+		 id_set:: string() | array(varint())
 		}.
 -record #sound_event{
 		      sound_name:: local_identifier()
@@ -685,7 +685,7 @@
 
 %% Status
 -record #'minecraft:status_response'{
-				      json_response :: string()
+				      json_response :: string() | binary()
 				     }.
 -record #'minecraft:pong_response'{
 				    timestamp :: long()
@@ -700,7 +700,7 @@
 %% Serverbound
 -record #'minecraft:hello_serverbound'{
     name:: string()
-    , uuid :: string()
+    , uuid :: uuid()
 }.
 -record #'minecraft:key'{
     public_key :: prefixed_array(byte())
@@ -709,7 +709,7 @@
 
 -record #'minecraft:login_acknowledged'{}.
 -record #'minecraft:cookie_response'{
-    cookie :: identifier()
+    cookie :: local_identifier()
     , data :: optional(prefixed_array(byte()))
 }.
 -record #'minecraft:custom_payload'{
@@ -743,7 +743,7 @@
     , should_authenticate :: boolean()
 }.
 -record #'minecraft:login_finished'{
-    profile :: game_profile()
+    profile :: #game_profile{} | game_profile()
     , session_id :: uuid()
 }.
 -record #'minecraft:login_compression'{
@@ -751,7 +751,7 @@
 }.
 -record #'minecraft:custom_query'{
     message_id :: varint()
-    , channel :: identifier()
+    , channel :: local_identifier()
     , data
 }.
 -record #'minecraft:registry_data'{
@@ -929,7 +929,7 @@
 %% Clientbound Set Container Content (Play ID 18)
 -record #'minecraft:container_set_content'{
     window_id :: varint()
-    , state_id :: varint()
+    , state_id = undefined :: optional(varint())
     , slot_data = [] :: list(#slot{})
     , carried_item :: #slot{}
 }.
@@ -953,7 +953,7 @@
 %% Clientbound Set Container Slot (Play ID 20)
 -record #'minecraft:container_set_slot'{
     window_id :: varint()
-    , state_id :: varint()
+    , state_id = undefined :: optional(varint())
     , slot :: short()
     , slot_data :: #slot{}
 }.

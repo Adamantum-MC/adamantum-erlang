@@ -9,12 +9,15 @@
 	 from_snbt/1
 	]).
 -spec decode(term()) -> map().
-decode(Data) when is_binary(Data); is_list(Data) ->
-    case is_string_or_binary(Data) of
-        true ->
-            Tags = snbt:decode(Data),
+decode(Data) when is_binary(Data) ->
+    Tags = snbt:decode(Data),
+    normalize(Tags);
+decode(Data) when is_list(Data) ->
+    case to_char_list(Data) of
+        {ok, Str} ->
+            Tags = snbt:decode(Str),
             normalize(Tags);
-        false ->
+        error ->
             normalize(Data)
     end;
 decode(Tags) ->
@@ -36,12 +39,15 @@ to_snbt(Map) when is_map(Map) ->
     NbtTags = to_nbt_tags(Map),
     snbt:encode(NbtTags);
 to_snbt(Tags) when is_list(Tags) ->
-    case is_string_or_binary(Tags) of
-        true -> list_to_binary(Tags);
-        false -> snbt:encode(Tags)
+    case to_char_list(Tags) of
+        {ok, Str} -> list_to_binary(Str);
+        error -> encode_nbt_list(Tags)
     end;
 to_snbt(Str) when is_binary(Str) ->
     Str.
+
+encode_nbt_list(Tags) ->
+    snbt:encode(Tags).
 
 -spec normalize(term()) -> map().
 normalize([{tag_string, _Name, Str}]) ->
@@ -108,8 +114,12 @@ normalize_list_shorthand([First | Rest]) ->
             Base;
         _ ->
             Extra = [normalize(Item) || Item <- Rest],
-            ExistingExtra = maps:get(extra, Base, []),
-            Base#{extra => ExistingExtra ++ Extra}
+            case maps:get(extra, Base, []) of
+                ExistingExtra when is_list(ExistingExtra) ->
+                    Base#{extra => ExistingExtra ++ Extra};
+                _ ->
+                    Base#{extra => Extra}
+            end
     end.
 
 normalize_compound_fields(Fields) ->
@@ -429,7 +439,7 @@ process_extra(Map) ->
     end.
 
 
--spec to_nbt_tags(map()) -> [tuple()].
+-spec to_nbt_tags(map()) -> [nbt:nbt_tag()].
 to_nbt_tags(Map) ->
     Fields = map_to_nbt_fields(Map),
     [{tag_compound, "", Fields}].
@@ -475,6 +485,17 @@ map_to_nbt_item(Str) when is_binary(Str); is_list(Str) ->
 map_to_nbt_item(Item) ->
     {tag_string, binary_to_list(to_binary(Item))}.
 
+
+-spec to_char_list([term()]) -> {ok, string()} | error.
+to_char_list([]) ->
+    {ok, []};
+to_char_list([H | _] = List) when is_integer(H) ->
+    case lists:all(fun is_integer/1, List) of
+        true -> {ok, [C || C <- List, is_integer(C)]};
+        false -> error
+    end;
+to_char_list(_) ->
+    error.
 
 is_string_or_binary(Data) when is_binary(Data) -> true;
 is_string_or_binary(Data) when is_list(Data) ->

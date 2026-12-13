@@ -13,11 +13,17 @@ get_profile(UUID) ->
 
 
         {ok, {{_Version, 200, _ReasonPhrase}, _Headers, Body}} ->
-            Json = json:decode(list_to_binary(Body)),
+            BodyBin = if is_binary(Body) -> Body; is_list(Body) -> list_to_binary(Body) end,
+            Json = case json:decode(BodyBin) of
+                M when is_map(M) -> M
+            end,
             [Properties] = maps:get(<<"properties">>, Json),
-            Name = maps:get(<<"name">>, Properties),
-            Value = maps:get(<<"value">>, Properties),
-            {Name, Value}
+            case Properties of
+                PropMap when is_map(PropMap) ->
+                    Name = maps:get(<<"name">>, PropMap),
+                    Value = maps:get(<<"value">>, PropMap),
+                    {Name, Value}
+            end
     end.
 
 get_player_uuid(Username) ->
@@ -26,6 +32,9 @@ get_player_uuid(Username) ->
         {error, _Reason} -> 
             error;
         {ok, {{_Version, 200, _ReasonPhrase}, _Headers, Body}} ->
-            Json = json:decode(list_to_binary(Body)),
+            BodyBin = if is_binary(Body) -> Body; is_list(Body) -> list_to_binary(Body) end,
+            Json = case json:decode(BodyBin) of
+                M when is_map(M) -> M
+            end,
             maps:get(<<"id">>, Json)
     end.

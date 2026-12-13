@@ -32,7 +32,7 @@ encode_message_list([], _, Acc) ->
 encode_message_list([Data|T_data], [H|T],  Acc) ->
     Result = encode_type(Data, H),
     encode_message_list(T_data, T, <<Acc/binary, Result/binary>>).
--spec encode_type(any(), atom()) -> binary().
+-spec encode_type(any(), any()) -> binary().
 encode_type(Data, Type) ->
     case Type of
         bool ->
@@ -398,11 +398,7 @@ encode_id_or_x(Value, InnerType) ->
 encode_array(#packet_records:array{array = List}, ElemType) ->
     encode_array(List, ElemType);
 encode_array(List, ElemType) when is_list(List) ->
-    encode_array_loop(List, ElemType, <<>>);
-encode_array(List, {Count, ElemType}) when is_list(List), is_integer(Count) ->
-    encode_array_loop(lists:sublist(List, Count), ElemType, <<>>);
-encode_array(List, {ElemType, Count}) when is_list(List), is_integer(Count) ->
-    encode_array_loop(lists:sublist(List, Count), ElemType, <<>>).
+    encode_array_loop(List, ElemType, <<>>).
 
 encode_array(#packet_records:array{array = List}, Arg1, Arg2) ->
     encode_array(List, Arg1, Arg2);
@@ -513,7 +509,7 @@ find_index(Elem, [_Head | Rest], Idx) ->
 %% registry and individual component codecs are implemented.
 encode_slot(#packet_records:slot{item_count = 0}) ->
     encode_varint(0);
-encode_slot(#packet_records:slot{item_count = ItemCount, itemID = ItemID, components_to_add = ComponentsToAdd, components_to_remove = ComponentsToRemove}) ->
+encode_slot(#packet_records:slot{item_count = ItemCount, itemID = ItemID, components_to_add = ComponentsToAdd, components_to_remove = ComponentsToRemove}) when is_integer(ItemID) ->
     encode_slot({ItemCount, ItemID, ComponentsToAdd, ComponentsToRemove});
 encode_slot(empty) ->
     encode_varint(0);
@@ -555,7 +551,7 @@ encode_slot_add_components([{TypeId, ComponentData} | Rest], Acc) ->
 %% The Hash is a CRC32C checksum of the component data (currently undocumented).
 encode_hashed_slot(#packet_records:hashed_slot{item_count = 0}) ->
     encode_bool(false);
-encode_hashed_slot(#packet_records:hashed_slot{item_count = ItemCount, itemID = ItemID, components_to_add = ComponentsToAdd, components_to_remove = ComponentsToRemove}) ->
+encode_hashed_slot(#packet_records:hashed_slot{item_count = ItemCount, itemID = ItemID, components_to_add = ComponentsToAdd, components_to_remove = ComponentsToRemove}) when is_integer(ItemID) ->
     encode_hashed_slot({ItemID, ItemCount, ComponentsToAdd, ComponentsToRemove});
 encode_hashed_slot(empty) ->
     encode_bool(false);

@@ -20,11 +20,11 @@
 -define(SERVER, ?MODULE).
 -define(CHUNK_TABLE, world_chunks).
 
--record(state, {
+-record #state{
     db_id = db_chunks,
     monitors = #{} :: #{reference() => {{integer(), integer()}, pid()}},
     chunk_opts = #{} :: map()
-}).
+}.
 
 
 %% API
@@ -47,12 +47,12 @@ get_chunk_managers(X, Z) ->
 get_chunk_manager(ChunkX, ChunkZ) ->
     Key = {ChunkX, ChunkZ},
     case ets:lookup(?CHUNK_TABLE, Key) of
-        [{Key, Pid}] ->
+        [{Key, Pid}] when is_pid(Pid) ->
             case is_process_alive(Pid) of
                 true -> Pid;
                 false -> gen_server:call(?SERVER, {ensure_chunk_manager, ChunkX, ChunkZ}, 30000)
             end;
-        [] ->
+        _ ->
             gen_server:call(?SERVER, {ensure_chunk_manager, ChunkX, ChunkZ}, 30000)
     end.
 
@@ -82,9 +82,12 @@ start_link(Opts) ->
 %% gen_server callbacks
 
 
-init([Opts]) ->
+init([Opts]) when is_map(Opts) ->
     ets:new(?CHUNK_TABLE, [named_table, set, protected, {read_concurrency, true}]),
-    ChunkOpts = maps:get(chunk_opts, Opts, #{}),
+    ChunkOpts = case maps:get(chunk_opts, Opts, #{}) of
+        M when is_map(M) -> M;
+        _ -> #{}
+    end,
     {ok, #state{chunk_opts = ChunkOpts}}.
 
 terminate(_Reason, _State) ->
@@ -96,11 +99,13 @@ code_change(_OldVsn, State, _Extra) ->
 handle_call(stop, _From, State) ->
     {stop, normal, stopped, State};
 
-handle_call({ensure_chunk_manager, ChunkX, ChunkZ}, _From, State) ->
+handle_call({ensure_chunk_manager, ChunkX, ChunkZ}, _From, State)
+  when is_integer(ChunkX), is_integer(ChunkZ) ->
     {Pid, NewState} = ensure_chunk_loaded({ChunkX, ChunkZ}, State),
     {reply, Pid, NewState};
 
-handle_call({get_chunk_managers, X, Z}, _From, State) ->
+handle_call({get_chunk_managers, X, Z}, _From, State)
+  when is_integer(X), is_integer(Z) ->
     {CenterCX, CenterCZ} = global_xz_to_chunk_xz(X, Z),
     Keys = [
         {CX, CZ}
@@ -120,11 +125,11 @@ handle_call({get_chunk_managers, X, Z}, _From, State) ->
 handle_call({unload_chunk, ChunkX, ChunkZ}, _From, State) ->
     Key = {ChunkX, ChunkZ},
     case ets:lookup(?CHUNK_TABLE, Key) of
-        [{Key, Pid}] ->
+        [{Key, Pid}] when is_pid(Pid) ->
             ets:delete_object(?CHUNK_TABLE, {Key, Pid}),
             try chunk_manager:stop(Pid) catch _:_ -> ok end,
             {reply, ok, State};
-        [] ->
+        _ ->
             {reply, ok, State}
     end;
 
@@ -134,7 +139,8 @@ handle_call(_Request, _From, State) ->
 handle_cast(_Msg, State) ->
     {noreply, State}.
 
-handle_info({'DOWN', MonRef, process, Pid, _Reason}, State) ->
+handle_info({'DOWN', MonRef, process, Pid, _Reason}, State)
+  when is_reference(MonRef), is_pid(Pid) ->
     case maps:find(MonRef, State#state.monitors) of
         {ok, {Key, Pid}} ->
             ets:delete_object(?CHUNK_TABLE, {Key, Pid}),
@@ -172,7 +178,7 @@ clear_chunk_table() ->
 
 ensure_chunk_loaded(Key = {ChunkX, ChunkZ}, State) ->
     case ets:lookup(?CHUNK_TABLE, Key) of
-        [{Key, Pid}] ->
+        [{Key, Pid}] when is_pid(Pid) ->
             case is_process_alive(Pid) of
                 true ->
                     {Pid, State};
@@ -180,12 +186,14 @@ ensure_chunk_loaded(Key = {ChunkX, ChunkZ}, State) ->
                     ets:delete_object(?CHUNK_TABLE, {Key, Pid}),
                     start_and_track_chunk(Key, ChunkX, ChunkZ, State)
             end;
-        [] ->
+        _ ->
             start_and_track_chunk(Key, ChunkX, ChunkZ, State)
     end.
 
 start_and_track_chunk(Key, ChunkX, ChunkZ, State) ->
-    {ok, NewPid} = chunk_sup:start_chunk(ChunkX, ChunkZ, State#state.chunk_opts),
+    {ok, NewPid} = case chunk_sup:start_chunk(ChunkX, ChunkZ, State#state.chunk_opts) of
+        {ok, P} when is_pid(P) -> {ok, P}
+    end,
     MonRef = erlang:monitor(process, NewPid),
     ets:insert(?CHUNK_TABLE, {Key, NewPid}),
     {NewPid, State#state{monitors = maps:put(MonRef, {Key, NewPid}, State#state.monitors)}}.

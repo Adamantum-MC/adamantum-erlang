@@ -156,7 +156,7 @@ bpe_for_count(biomes, _Count) -> {direct, 7}.
 
 get_from_container(#chunk_records:paletted_container{type = single_valued, palette_index_to_id = Id}, _Index) ->
     single_valued_id(Id);
-get_from_container(#chunk_records:paletted_container{type = indirect, palette_index_to_id = IdxToId, data = Data}, Index) ->
+get_from_container(#chunk_records:paletted_container{type = indirect, palette_index_to_id = IdxToId, data = Data}, Index) when is_map(IdxToId) ->
     maps:get(array:get(Index, Data), IdxToId);
 get_from_container(#chunk_records:paletted_container{type = direct, data = Data}, Index) ->
     array:get(Index, Data).
@@ -180,7 +180,7 @@ set_in_container(Kind, Index, Value, #chunk_records:paletted_container{type = si
                 data = Data1
             }
     end;
-set_in_container(Kind, Index, Value, #chunk_records:paletted_container{type = indirect, palette_index_to_id = IdxToId, palette_id_to_index = IdToIdx, top_index = TopIndex, data = Data} = Palette) ->
+set_in_container(Kind, Index, Value, #chunk_records:paletted_container{type = indirect, palette_index_to_id = IdxToId, palette_id_to_index = IdToIdx, top_index = TopIndex, data = Data} = Palette) when is_map(IdxToId), is_map(IdToIdx) ->
     case maps:find(Value, IdToIdx) of
         {ok, LocalIdx} ->
             Palette#chunk_records:paletted_container{data = array:set(Index, LocalIdx, Data)};
@@ -391,7 +391,7 @@ paletted_container_to_binary(#chunk_records:paletted_container{bits_per_entry = 
             Val = single_valued_id(PaletteIndexToId),
             PaletteValEncoded = encode:encode_type(Val, varint),
             <<BitsPerEntryEncoded/binary, PaletteValEncoded/binary>>;
-        indirect ->
+        indirect when is_map(PaletteIndexToId) ->
             BlockIdsInOrder = [maps:get(I, PaletteIndexToId) || I <- lists:seq(0, TopIndex)],
             BlockIdsEncoded = encode:encode_type(BlockIdsInOrder, {prefixed_array, varint}),
             PackedLongs = pack_data(Data, BitsPerEntry),
