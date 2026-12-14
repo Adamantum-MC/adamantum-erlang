@@ -5,6 +5,7 @@ Shared records and types for the worldgen subsystem (`src/worldgen/`).
 -export_type([wg_stage/0]).
 -export_record([
     wg_noise_params,
+    wg_noise_router,
     wg_seed_config,
     wg_density_grid,
     wg_aquifer_inputs,
@@ -31,6 +32,26 @@ Shared records and types for the worldgen subsystem (`src/worldgen/`).
     amplitudes :: [float()]
 }.
 
+-record #wg_noise_router{
+    seed = 0 :: integer(),
+    legacy_random_source = false :: boolean(),
+    barrier :: term(),
+    fluid_level_floodedness :: term(),
+    fluid_level_spread :: term(),
+    lava :: term(),
+    temperature :: term(),
+    vegetation :: term(),
+    continents :: term(),
+    erosion :: term(),
+    depth :: term(),
+    ridges :: term(),
+    preliminary_surface_level :: term(),
+    final_density :: term(),
+    vein_toggle :: term(),
+    vein_ridged :: term(),
+    vein_gap :: term()
+}.
+
 -record #wg_seed_config{
     dimension = overworld :: atom(),
     seed = 0 :: integer(),
@@ -51,7 +72,7 @@ Shared records and types for the worldgen subsystem (`src/worldgen/`).
     default_fluid_name = <<"minecraft:water">> :: binary(),
     default_fluid_properties = #{<<"level">> => <<"0">>} :: #{binary() => binary()},
     noise_params = #{} :: #{binary() => #wg_noise_params{}},
-    noise_router = undefined :: term(),
+    noise_router = undefined :: undefined | #wg_noise_router{},
     surface_rule = undefined :: term()
 }.
 

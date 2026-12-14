@@ -3,9 +3,10 @@
 Pure-Erlang `wg_noise_backend` implementation and cell-grid
 trilinear interpolation helpers.
 
-Provides the baseline pure-functional `(SeedConfig, ChunkX, ChunkZ)`
-evaluator and canonical packed-float accessors used by `wg_pipeline`
-(and later by `wg_density` / `wg_noise_router` in Phases 1-3).
+Evaluates real Overworld `final_density` (`5x5x49` corners) and
+`preliminary_surface_level` (`5x5` columns) via `wg_density` when
+`#wg_seed_config.noise_router` is present, or falls back to the
+flat sea-level baseline (`SeaLevel - WorldY`) when `noise_router =:= undefined`.
 """.
 -behaviour(wg_noise_backend).
 
@@ -20,9 +21,9 @@ evaluator and canonical packed-float accessors used by `wg_pipeline`
 -doc """
 Evaluate chunk density grid and aquifer inputs in pure Erlang.
 
-Baseline implementation models flat sea-level density
-(`SeaLevel - WorldY`) so terrain parity layers can drop directly into
-corner evaluation without changing the grid or pipeline boundary.
+Retains the flat sea-level baseline (`SeaLevel - WorldY`) when
+`#wg_seed_config.noise_router =:= undefined`; otherwise evaluates the
+compiled `#wg_noise_router{}` with a chunk-local shared `wg_density` cache.
 """.
 -spec evaluate_chunk(#worldgen_records:wg_seed_config{}, integer(), integer()) ->
     {#worldgen_records:wg_density_grid{}, #worldgen_records:wg_aquifer_inputs{}}.
@@ -32,15 +33,36 @@ evaluate_chunk(
         height = Height,
         cell_width = CellW,
         cell_height = CellH,
-        sea_level = SeaLevel
+        sea_level = SeaLevel,
+        noise_router = NoiseRouter
     } = SeedConfig,
     ChunkX,
     ChunkZ
 ) ->
     {CellXZ, CellY, CornerXZ, CornerY} = wg_noise_backend:grid_dimensions(SeedConfig),
-    SurfaceFloat = float(SeaLevel),
-    FinalDensity = pack_baseline_density(CornerXZ, CornerY, MinY, CellH, SurfaceFloat),
-    PrelimSurface = binary:copy(<<SurfaceFloat:64/big-float>>, CornerXZ * CornerXZ),
+    {FinalDensity, PrelimSurface} = case NoiseRouter of
+        undefined ->
+            SurfaceFloat = float(SeaLevel),
+            {
+                pack_baseline_density(CornerXZ, CornerY, MinY, CellH, SurfaceFloat),
+                binary:copy(<<SurfaceFloat:64/big-float>>, CornerXZ * CornerXZ)
+            };
+        #worldgen_records:wg_noise_router{
+            final_density = FinalAst,
+            preliminary_surface_level = PrelimAst
+        } ->
+            evaluate_router_grid(
+                FinalAst,
+                PrelimAst,
+                ChunkX * 16,
+                ChunkZ * 16,
+                CornerXZ,
+                CornerY,
+                MinY,
+                CellW,
+                CellH
+            )
+    end,
     Grid = #worldgen_records:wg_density_grid{
         chunk_x = ChunkX,
         chunk_z = ChunkZ,
@@ -142,9 +164,10 @@ sample_block_density(
     lerp3(FX, FY, FZ, D000, D100, D010, D110, D001, D101, D011, D111).
 
 %%====================================================================
-%% Internal helpers
+%% Internal Helpers
 %%====================================================================
 
+-spec pack_baseline_density(pos_integer(), pos_integer(), integer(), pos_integer(), float()) -> binary().
 pack_baseline_density(CornerXZ, CornerY, MinY, CellH, SeaLevelFloat) ->
     ColumnBytes = list_to_binary([
         <<(SeaLevelFloat - float(MinY + CY * CellH)):64/big-float>>
@@ -152,6 +175,79 @@ pack_baseline_density(CornerXZ, CornerY, MinY, CellH, SeaLevelFloat) ->
     ]),
     binary:copy(ColumnBytes, CornerXZ * CornerXZ).
 
+-spec evaluate_router_grid(
+    wg_density:ast(),
+    wg_density:ast(),
+    integer(),
+    integer(),
+    pos_integer(),
+    pos_integer(),
+    integer(),
+    pos_integer(),
+    pos_integer()
+) -> {binary(), binary()}.
+evaluate_router_grid(FinalAst, PrelimAst, BaseX, BaseZ, CornerXZ, CornerY, MinY, CellW, CellH) ->
+    Cache0 = wg_density:new_cache(),
+    {DensityAcc, PrelimAcc, _CacheFinal} = eval_cx(
+        0, CornerXZ, CornerY, BaseX, BaseZ, MinY, CellW, CellH,
+        FinalAst, PrelimAst, Cache0, <<>>, <<>>
+    ),
+    {DensityAcc, PrelimAcc}.
+
+-spec eval_cx(
+    non_neg_integer(), pos_integer(), pos_integer(),
+    integer(), integer(), integer(), pos_integer(), pos_integer(),
+    wg_density:ast(), wg_density:ast(), wg_density:eval_cache(),
+    binary(), binary()
+) -> {binary(), binary(), wg_density:eval_cache()}.
+eval_cx(CX, CornerXZ, _CornerY, _BaseX, _BaseZ, _MinY, _CellW, _CellH, _FinalAst, _PrelimAst, Cache, DAcc, PAcc)
+  when CX >= CornerXZ ->
+    {DAcc, PAcc, Cache};
+eval_cx(CX, CornerXZ, CornerY, BaseX, BaseZ, MinY, CellW, CellH, FinalAst, PrelimAst, Cache0, DAcc0, PAcc0) ->
+    WorldX = BaseX + CX * CellW,
+    {DAcc1, PAcc1, Cache1} = eval_cz(
+        0, CornerXZ, CornerY, WorldX, BaseZ, MinY, CellW, CellH,
+        FinalAst, PrelimAst, Cache0, DAcc0, PAcc0
+    ),
+    eval_cx(CX + 1, CornerXZ, CornerY, BaseX, BaseZ, MinY, CellW, CellH, FinalAst, PrelimAst, Cache1, DAcc1, PAcc1).
+
+-spec eval_cz(
+    non_neg_integer(), pos_integer(), pos_integer(),
+    integer(), integer(), integer(), pos_integer(), pos_integer(),
+    wg_density:ast(), wg_density:ast(), wg_density:eval_cache(),
+    binary(), binary()
+) -> {binary(), binary(), wg_density:eval_cache()}.
+eval_cz(CZ, CornerXZ, _CornerY, _WorldX, _BaseZ, _MinY, _CellW, _CellH, _FinalAst, _PrelimAst, Cache, DAcc, PAcc)
+  when CZ >= CornerXZ ->
+    {DAcc, PAcc, Cache};
+eval_cz(CZ, CornerXZ, CornerY, WorldX, BaseZ, MinY, CellW, CellH, FinalAst, PrelimAst, Cache0, DAcc0, PAcc0) ->
+    WorldZ = BaseZ + CZ * CellW,
+    {PrelimVal, Cache1} = wg_density:eval(PrelimAst, WorldX, 0, WorldZ, Cache0),
+    PAcc1 = <<PAcc0/binary, PrelimVal:64/big-float>>,
+    {DAcc1, Cache2} = eval_cy(
+        0, CornerY, WorldX, MinY, WorldZ, CellH, FinalAst, Cache1, DAcc0
+    ),
+    eval_cz(CZ + 1, CornerXZ, CornerY, WorldX, BaseZ, MinY, CellW, CellH, FinalAst, PrelimAst, Cache2, DAcc1, PAcc1).
+
+-spec eval_cy(
+    non_neg_integer(), pos_integer(),
+    integer(), integer(), integer(), pos_integer(),
+    wg_density:ast(), wg_density:eval_cache(), binary()
+) -> {binary(), wg_density:eval_cache()}.
+eval_cy(CY, CornerY, _WorldX, _MinY, _WorldZ, _CellH, _FinalAst, Cache, DAcc)
+  when CY >= CornerY ->
+    {DAcc, Cache};
+eval_cy(CY, CornerY, WorldX, MinY, WorldZ, CellH, FinalAst, Cache0, DAcc0) ->
+    WorldY = MinY + CY * CellH,
+    {DensityVal, Cache1} = wg_density:eval(FinalAst, WorldX, WorldY, WorldZ, Cache0),
+    DAcc1 = <<DAcc0/binary, DensityVal:64/big-float>>,
+    eval_cy(CY + 1, CornerY, WorldX, MinY, WorldZ, CellH, FinalAst, Cache1, DAcc1).
+
+-spec lerp3(
+    float(), float(), float(),
+    float(), float(), float(), float(),
+    float(), float(), float(), float()
+) -> float().
 lerp3(FX, FY, FZ, D000, D100, D010, D110, D001, D101, D011, D111) ->
     X00 = D000 + FX * (D100 - D000),
     X10 = D010 + FX * (D110 - D010),

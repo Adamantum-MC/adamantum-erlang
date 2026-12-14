@@ -20,9 +20,11 @@ wg_boundary_test_() ->
      [
       {"wg_config loads noise params, wg_blocks, and seed_config", fun test_wg_config_seed_and_noise/0},
       {"wg_noise_chunk grid layout and trilinear interpolation", fun test_noise_chunk_grid_and_interpolation/0},
+      {"wg_noise_chunk real Overworld router evaluation", fun test_noise_chunk_real_overworld/0},
       {"wg_noise_backend swap and malformed output rejection", fun test_noise_backend_swap_and_validation/0},
       {"chunk:build_section_from_blocks handles single_valued, indirect, and direct", fun test_bulk_section_builder/0},
-      {"wg_pipeline end-to-end proto_chunk to chunk_column and packet encoding", fun test_pipeline_end_to_end/0}
+      {"wg_pipeline end-to-end proto_chunk to chunk_column and packet encoding", fun test_pipeline_end_to_end/0},
+      {"wg_pipeline end-to-end real Overworld chunk generation and packet encoding", fun test_pipeline_real_overworld_end_to_end/0}
      ]}.
 
 wg_pipeline_integration_test_() ->
@@ -30,7 +32,8 @@ wg_pipeline_integration_test_() ->
      fun integ_setup/0,
      fun integ_cleanup/1,
      [
-      {"wg_pipeline:generate_chunk/2 integrates with chunk_manager and wg_scheduler", fun test_chunk_manager_pipeline_integration/0}
+      {"wg_pipeline:generate_chunk/2 integrates with chunk_manager and wg_scheduler (baseline)", fun test_chunk_manager_pipeline_integration/0},
+      {"wg_pipeline:generate_chunk/2 integrates with chunk_manager and wg_scheduler (real Overworld)", fun test_chunk_manager_real_overworld_integration/0}
      ]}.
 
 %%====================================================================
@@ -103,6 +106,7 @@ clear_state() ->
     application:unset_env(adamantum, wg_max_workers),
     application:unset_env(adamantum, wg_overworld_settings_path),
     application:unset_env(adamantum, wg_noise_dir),
+    application:unset_env(adamantum, wg_density_function_dir),
     application:unset_env(adamantum, wg_noise_backend),
     application:unset_env(adamantum, chunk_generator).
 
@@ -137,17 +141,20 @@ test_wg_config_seed_and_noise() ->
     ?assertEqual(wg_blocks:stone(), SeedCfg#worldgen_records:wg_seed_config.default_block),
     ?assertEqual(wg_blocks:water(), SeedCfg#worldgen_records:wg_seed_config.default_fluid),
     ?assertEqual(63, map_size(SeedCfg#worldgen_records:wg_seed_config.noise_params)),
+    ?assertMatch(#worldgen_records:wg_noise_router{seed = 4242}, SeedCfg#worldgen_records:wg_seed_config.noise_router),
     ?assertError({unknown_dimension, mars}, wg_config:seed_config(mars)),
 
-    %% Invalid noise_backend or noise_dir rejected cleanly
+    %% Invalid noise_backend, noise_dir, or density_function_dir rejected cleanly
     ?assertMatch({error, {invalid_noise_backend, lists}},
                  wg_config:init(#{noise_backend => lists})),
     ?assertMatch({error, {read_noise_dir_failed, "missing_noise_dir", enoent}},
-                 wg_config:init(#{noise_dir => "missing_noise_dir"})).
+                 wg_config:init(#{noise_dir => "missing_noise_dir"})),
+    ?assertMatch({error, {read_density_dir_failed, "missing_density_dir", enoent}},
+                 wg_config:init(#{density_function_dir => "missing_density_dir"})).
 
 test_noise_chunk_grid_and_interpolation() ->
     ok = wg_config:init(#{seed => 77}),
-    SeedCfg = wg_config:seed_config(),
+    SeedCfg = (wg_config:seed_config())#worldgen_records:wg_seed_config{noise_router = undefined},
     {Grid1, Aq1} = wg_noise_chunk:evaluate_chunk(SeedCfg, 3, -5),
     {Grid2, Aq2} = wg_noise_chunk:evaluate_chunk(SeedCfg, 3, -5),
     ?assertEqual(Grid1, Grid2),
@@ -206,6 +213,20 @@ test_noise_chunk_grid_and_interpolation() ->
     %% Y0 = 2.5 + 0.25*1.75 = 2.9375, Y1 = 5.5 + 0.25*2.5 = 6.125
     %% Out = 2.9375 + 0.75*(6.125 - 2.9375) = 5.328125
     ?assertEqual(5.328125, wg_noise_chunk:sample_block_density(SynGrid, 1, 2, 3)).
+
+test_noise_chunk_real_overworld() ->
+    ok = wg_config:init(#{seed => 77}),
+    SeedCfg = wg_config:seed_config(),
+    {Grid1, Aq1} = wg_noise_chunk:evaluate_chunk(SeedCfg, 3, -5),
+    {Grid2, Aq2} = wg_noise_chunk:evaluate_chunk(SeedCfg, 3, -5),
+    ?assertEqual(Grid1, Grid2),
+    ?assertEqual(Aq1, Aq2),
+    ?assertEqual(ok, wg_noise_backend:validate_output(SeedCfg, 3, -5, {Grid1, Aq1})),
+    %% Bottom corner (Y = -64) is solid (> 0.0), top corner (Y = 320) is air (< 0.0)
+    ?assert(wg_noise_chunk:get_corner_density(Grid1, 0, 0, 0) > 0.0),
+    ?assert(wg_noise_chunk:get_corner_density(Grid1, 0, 48, 0) < 0.0),
+    Prelim = wg_noise_chunk:get_preliminary_surface(Grid1, 2, 3),
+    ?assert(Prelim >= -64.0 andalso Prelim =< 320.0).
 
 test_noise_backend_swap_and_validation() ->
     ok = wg_config:init(#{seed => 10, noise_backend => ?MODULE}),
@@ -301,7 +322,11 @@ test_pipeline_end_to_end() ->
     ?assertEqual(1, wg_pipeline:stage_neighbor_radius(light)),
     ?assertEqual(0, wg_pipeline:stage_neighbor_radius(noise)),
 
-    Col = wg_pipeline:generate_chunk(-2, 5),
+    Col = wg_pipeline:generate_chunk(
+        (wg_config:seed_config())#worldgen_records:wg_seed_config{noise_router = undefined},
+        -2,
+        5
+    ),
     ?assertMatch(#chunk_records:chunk_column{x = -2, z = 5, min_y = -64, max_y = 320}, Col),
     ?assertEqual(24, map_size(Col#chunk_records:chunk_column.chunk_sections)),
 
@@ -321,7 +346,41 @@ test_pipeline_end_to_end() ->
     ?assertMatch(#chunk_records:'minecraft:level_chunk_with_light'{chunk_x = -2, chunk_z = 5}, Packet),
     ?assert(is_binary(Packet#chunk_records:'minecraft:level_chunk_with_light'.data)).
 
+test_pipeline_real_overworld_end_to_end() ->
+    ok = wg_config:init(#{seed => 99}),
+    Col = wg_pipeline:generate_chunk(-2, 5),
+    ?assertMatch(#chunk_records:chunk_column{x = -2, z = 5, min_y = -64, max_y = 320}, Col),
+    ?assertEqual(24, map_size(Col#chunk_records:chunk_column.chunk_sections)),
+    %% Bottom section (-64..-49) has solid stone blocks; top section (304..319) is all air.
+    SecBottom = chunk:get_chunk_from_chunk_column(Col, -64),
+    SecTop = chunk:get_chunk_from_chunk_column(Col, 304),
+    ?assert(SecBottom#chunk_records:chunk_section.non_air_blocks > 0),
+    ?assertEqual(0, SecTop#chunk_records:chunk_section.non_air_blocks),
+    Packet = chunk:chunk_column_to_level_chunk_record(Col),
+    ?assertMatch(#chunk_records:'minecraft:level_chunk_with_light'{chunk_x = -2, chunk_z = 5}, Packet),
+    ?assert(is_binary(Packet#chunk_records:'minecraft:level_chunk_with_light'.data)).
+
 test_chunk_manager_pipeline_integration() ->
+    ok = wg_config:init(#{seed => 123, max_workers => 2}),
+    BaselineCfg = (wg_config:seed_config())#worldgen_records:wg_seed_config{noise_router = undefined},
+    {ok, _} = wg_scheduler:start_link(),
+    {ok, _} = chunk_sup:start_link(),
+    {ok, _} = world_manager:start_link(#{
+        chunk_opts => #{generator => fun(X, Z) -> wg_pipeline:generate_chunk(BaselineCfg, X, Z) end}
+    }),
+
+    world_manager:request_chunk(1, -1, self()),
+    ChunkCol = receive
+        {chunk_ready, {1, -1}, Col} -> Col
+    after 5000 ->
+        error(chunk_timeout)
+    end,
+    ?assertMatch(#chunk_records:chunk_column{x = 1, z = -1, min_y = -64, max_y = 320}, ChunkCol),
+    Sec3 = chunk:get_chunk_from_chunk_column(ChunkCol, 48),
+    ?assertEqual(wg_blocks:stone(), chunk:get_block_at_index(Sec3, 8, 14, 8)),
+    ?assertEqual(wg_blocks:air(), chunk:get_block_at_index(Sec3, 8, 15, 8)).
+
+test_chunk_manager_real_overworld_integration() ->
     ok = wg_config:init(#{seed => 123, max_workers => 2}),
     {ok, _} = wg_scheduler:start_link(),
     {ok, _} = chunk_sup:start_link(),
@@ -334,6 +393,8 @@ test_chunk_manager_pipeline_integration() ->
         error(chunk_timeout)
     end,
     ?assertMatch(#chunk_records:chunk_column{x = 1, z = -1, min_y = -64, max_y = 320}, ChunkCol),
-    Sec3 = chunk:get_chunk_from_chunk_column(ChunkCol, 48),
-    ?assertEqual(wg_blocks:stone(), chunk:get_block_at_index(Sec3, 8, 14, 8)),
-    ?assertEqual(wg_blocks:air(), chunk:get_block_at_index(Sec3, 8, 15, 8)).
+    ?assertEqual(24, map_size(ChunkCol#chunk_records:chunk_column.chunk_sections)),
+    SecBottom = chunk:get_chunk_from_chunk_column(ChunkCol, -64),
+    SecTop = chunk:get_chunk_from_chunk_column(ChunkCol, 304),
+    ?assert(SecBottom#chunk_records:chunk_section.non_air_blocks > 0),
+    ?assertEqual(0, SecTop#chunk_records:chunk_section.non_air_blocks).

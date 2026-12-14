@@ -367,7 +367,7 @@ minecraft_status_request(State) ->
         json_response = Bin
         },
     {ok, NewState} = player:send_message('minecraft:status_response', Response, State),
-    {ok, NewState#state{state_of_play = ?LOGIN}}.
+    {ok, NewState}.
 
 minecraft_ping_request(Record, State) ->
     Response = #packet_records:'minecraft:pong_response'{timestamp = Record#packet_records:'minecraft:ping_request'.timestamp},

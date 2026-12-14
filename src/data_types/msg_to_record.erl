@@ -10,9 +10,11 @@ msg_to_record(Msg) ->
             Server_port2 = decode:extract_value(Server_port),
             Next_state2 = decode:extract_value(Next_state),
             #packet_records:'minecraft:intention'{protocol_version = Protocol_version2, server_address = Server_address2, server_port = Server_port2, next_state = Next_state2};
+        {'minecraft:status_request', []} ->
+            #packet_records:'minecraft:status_request'{};
         {'minecraft:ping_request', [Timestamp]} ->
             Timestamp2 = decode:extract_value(Timestamp),
-            #packet_records:'minecraft:pong_response'{timestamp = Timestamp2};
+            #packet_records:'minecraft:ping_request'{timestamp = Timestamp2};
         {'minecraft:hello', [Name, UUID]} ->
             Name2 = decode:extract_value(Name),
             UUID2 = decode:extract_value(UUID),

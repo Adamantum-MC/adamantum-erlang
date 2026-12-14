@@ -175,9 +175,7 @@ generate_chunk(#worldgen_records:wg_seed_config{} = SeedConfig, ChunkX, ChunkZ, 
     P1 = run_noise_stage(P0, SeedConfig, Opts),
     finalize_chunk(P1).
 
-%%====================================================================
 %% Internal helpers
-%%====================================================================
 
 air_state_id() ->
     case wg_blocks:is_initialized() of

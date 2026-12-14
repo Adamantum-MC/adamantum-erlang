@@ -25,6 +25,7 @@
 -define(PT_KEY, {wg_config, settings}).
 -define(DEFAULT_OVERWORLD_PATH, "registry/worldgen/noise_settings/overworld.json").
 -define(DEFAULT_NOISE_DIR, "registry/worldgen/noise").
+-define(DEFAULT_DENSITY_FUNCTION_DIR, "registry/worldgen/density_function").
 
 -type overworld_map() :: #{
     min_y := integer(),
@@ -86,6 +87,7 @@ Initialize worldgen configuration with optional overrides:
   max_workers => pos_integer(),
   overworld_settings_path => file:filename_all(),
   noise_dir => file:filename_all(),
+  density_function_dir => file:filename_all(),
   noise_backend => module(),
   tags_dir => file:filename_all()}.
 ```
@@ -98,9 +100,11 @@ init(Opts) when is_map(Opts) ->
         NoiseBackend = resolve_noise_backend(Opts),
         OverworldPath = resolve_overworld_path(Opts),
         NoiseDir = resolve_noise_dir(Opts),
-        OverworldRaw = load_overworld_settings_or_throw(OverworldPath),
+        DensityDir = resolve_density_dir(Opts),
+        {OverworldRaw, NoiseRouterJson} = load_overworld_settings_or_throw(OverworldPath),
         Overworld = validate_overworld_settings(OverworldRaw),
         NoiseParams = load_noise_params_or_throw(NoiseDir),
+        DensityRegistry = load_density_registry_or_throw(DensityDir),
         BlockOpts = case Opts of
        #{tags_dir := TagsDir} ->
            #{tags_dir => TagsDir};
@@ -108,7 +112,13 @@ init(Opts) when is_map(Opts) ->
            #{}
    end,
         ok = wg_blocks:init(BlockOpts),
-        OverworldSeedConfig = build_seed_config(overworld, Seed, Overworld, NoiseParams),
+        #{legacy_random_source := LegacyRandom} = Overworld,
+        NoiseRouter = build_noise_router_or_throw(
+            Seed, LegacyRandom, NoiseParams, DensityRegistry, NoiseRouterJson
+        ),
+        OverworldSeedConfig = build_seed_config(
+            overworld, Seed, Overworld, NoiseParams, NoiseRouter
+        ),
         Config = #{
             seed => Seed,
             max_workers => MaxWorkers,
@@ -275,10 +285,38 @@ resolve_noise_dir(Opts) ->
         _ -> throw({invalid_config, {invalid_noise_dir, Dir}})
     end.
 
+resolve_density_dir(Opts) ->
+    Dir = case Opts of
+       #{density_function_dir := D} ->
+           D;
+       #{} ->
+           application:get_env(adamantum, wg_density_function_dir, ?DEFAULT_DENSITY_FUNCTION_DIR)
+   end,
+    case Dir of
+        D0 when is_list(D0); is_binary(D0) -> D0;
+        _ -> throw({invalid_config, {invalid_density_function_dir, Dir}})
+    end.
+
 load_overworld_settings_or_throw(Path) ->
     case load_overworld_settings(Path) of
-        {ok, Overworld} -> Overworld;
+        {ok, Overworld, NoiseRouterJson} -> {Overworld, NoiseRouterJson};
         {error, Reason} -> throw({invalid_config, Reason})
+    end.
+
+load_density_registry_or_throw(DensityDir) ->
+    try
+        wg_density:load_registry(DensityDir)
+    catch
+        error:Reason ->
+            throw({invalid_config, Reason})
+    end.
+
+build_noise_router_or_throw(Seed, LegacyRandom, NoiseParams, DensityRegistry, NoiseRouterJson) ->
+    try
+        wg_noise_router:build(Seed, LegacyRandom, NoiseParams, DensityRegistry, NoiseRouterJson)
+    catch
+        error:Reason ->
+            throw({invalid_config, Reason})
     end.
 
 load_overworld_settings(Path) ->
@@ -304,6 +342,7 @@ extract_overworld_settings(#{
         <<"size_horizontal">> := SizeH,
         <<"size_vertical">> := SizeV
     },
+    <<"noise_router">> := NoiseRouterJson,
     <<"sea_level">> := SeaLevel,
     <<"aquifers_enabled">> := AquifersEnabled,
     <<"ore_veins_enabled">> := OreVeinsEnabled,
@@ -313,6 +352,7 @@ extract_overworld_settings(#{
     <<"default_fluid">> := #{<<"Name">> := DefaultFluidName} = DefaultFluidMap
 })
   when is_integer(MinY), is_integer(Height), is_integer(SizeH), is_integer(SizeV),
+       is_map(NoiseRouterJson),
        is_integer(SeaLevel),
        is_boolean(AquifersEnabled), is_boolean(OreVeinsEnabled),
        is_boolean(LegacyRandom), is_boolean(DisableMobGen),
@@ -346,7 +386,7 @@ extract_overworld_settings(#{
         default_block => binary:copy(DefaultBlockName),
         default_fluid => binary:copy(DefaultFluidName),
         default_fluid_properties => FluidProps
-    }};
+    }, NoiseRouterJson};
 extract_overworld_settings(Json) ->
     {error, {invalid_overworld_json, Json}}.
 
@@ -491,7 +531,7 @@ build_seed_config(Dimension, Seed, #{
     default_block := DefaultBlockName,
     default_fluid := DefaultFluidName,
     default_fluid_properties := DefaultFluidProps
-}, NoiseParams) ->
+}, NoiseParams, NoiseRouter) ->
     DefaultBlockId = resolve_block_or_throw(DefaultBlockName, #{}),
     DefaultFluidId = resolve_block_or_throw(DefaultFluidName, DefaultFluidProps),
     #worldgen_records:wg_seed_config{
@@ -513,7 +553,8 @@ build_seed_config(Dimension, Seed, #{
         default_block_name = DefaultBlockName,
         default_fluid_name = DefaultFluidName,
         default_fluid_properties = DefaultFluidProps,
-        noise_params = NoiseParams
+        noise_params = NoiseParams,
+        noise_router = NoiseRouter
     }.
 
 resolve_block_or_throw(Name, Props) ->
