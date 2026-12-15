@@ -16,6 +16,7 @@ their cache IDs across channels.
 
 -export([
     build/5,
+    build_with_env/5,
     sample_channel/5,
     sample_channel/6,
     sample_climate/4
@@ -59,7 +60,29 @@ JSON map from `noise_settings/*.json`.
     wg_density:density_registry(),
     map()
 ) -> #worldgen_records:wg_noise_router{}.
-build(Seed, LegacyRandomSource, NoiseParams, DensityRegistry, NoiseRouterJson)
+build(Seed, LegacyRandomSource, NoiseParams, DensityRegistry, NoiseRouterJson) ->
+    {Router, _PosFactory, _Noises} = build_with_env(
+        Seed, LegacyRandomSource, NoiseParams, DensityRegistry, NoiseRouterJson
+    ),
+    Router.
+
+-doc """
+Build a `#wg_noise_router{}` and also return `{PosFactory, Noises}` so
+downstream compilers (such as `wg_surface`) reuse the exact same seeded
+63 `NormalNoise` instances without re-instantiating them.
+""".
+-spec build_with_env(
+    integer(),
+    boolean(),
+    #{binary() => #worldgen_records:wg_noise_params{}},
+    wg_density:density_registry(),
+    map()
+) -> {
+    #worldgen_records:wg_noise_router{},
+    wg_random:positional_factory(),
+    #{binary() => wg_normal_noise:normal_noise()}
+}.
+build_with_env(Seed, LegacyRandomSource, NoiseParams, DensityRegistry, NoiseRouterJson)
   when is_integer(Seed), is_boolean(LegacyRandomSource),
        is_map(NoiseParams), is_map(DensityRegistry), is_map(NoiseRouterJson) ->
     RootRng = case LegacyRandomSource of
@@ -90,7 +113,7 @@ build(Seed, LegacyRandomSource, NoiseParams, DensityRegistry, NoiseRouterJson)
     {VeinToggle, Ctx13} = compile_channel(<<"vein_toggle">>, NoiseRouterJson, Ctx12),
     {VeinRidged, Ctx14} = compile_channel(<<"vein_ridged">>, NoiseRouterJson, Ctx13),
     {VeinGap, _Ctx15} = compile_channel(<<"vein_gap">>, NoiseRouterJson, Ctx14),
-    #worldgen_records:wg_noise_router{
+    Router = #worldgen_records:wg_noise_router{
         seed = Seed,
         legacy_random_source = LegacyRandomSource,
         barrier = Barrier,
@@ -108,7 +131,8 @@ build(Seed, LegacyRandomSource, NoiseParams, DensityRegistry, NoiseRouterJson)
         vein_toggle = VeinToggle,
         vein_ridged = VeinRidged,
         vein_gap = VeinGap
-    }.
+    },
+    {Router, PosFactory, Noises}.
 
 -doc "Sample a single router channel at `{X, Y, Z}` using a fresh evaluation cache.".
 -spec sample_channel(

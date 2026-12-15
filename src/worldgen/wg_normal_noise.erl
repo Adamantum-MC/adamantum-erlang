@@ -11,7 +11,8 @@ frequency scaling `1.0181268882175227` and span-normalized
 -export([
     new/2,
     new_legacy/2,
-    sample/4
+    sample/4,
+    to_nif_term/1
 ]).
 
 -define(INPUT_FACTOR, 1.0181268882175227).
@@ -48,6 +49,11 @@ sample(#normal_noise{value_factor = VF, first = First, second = Second}, X, Y, Z
     V1 = wg_perlin:sample(First, X, Y, Z),
     V2 = wg_perlin:sample(Second, X * ?INPUT_FACTOR, Y * ?INPUT_FACTOR, Z * ?INPUT_FACTOR),
     (V1 + V2) * VF.
+
+-doc "Convert a `normal_noise()` native record into a plain Erlang tuple for NIF compilation.".
+-spec to_nif_term(normal_noise()) -> {float(), list(), list()}.
+to_nif_term(#normal_noise{value_factor = VF, first = First, second = Second}) ->
+    {VF, wg_perlin:to_nif_term(First), wg_perlin:to_nif_term(Second)}.
 
 %%====================================================================
 %% Internal Helpers

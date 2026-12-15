@@ -9,6 +9,8 @@ Shared records and types for the worldgen subsystem (`src/worldgen/`).
     wg_seed_config,
     wg_density_grid,
     wg_aquifer_inputs,
+    wg_structure_piece,
+    wg_structure_start,
     proto_chunk
 ]).
 
@@ -35,21 +37,21 @@ Shared records and types for the worldgen subsystem (`src/worldgen/`).
 -record #wg_noise_router{
     seed = 0 :: integer(),
     legacy_random_source = false :: boolean(),
-    barrier :: term(),
-    fluid_level_floodedness :: term(),
-    fluid_level_spread :: term(),
-    lava :: term(),
-    temperature :: term(),
-    vegetation :: term(),
-    continents :: term(),
-    erosion :: term(),
-    depth :: term(),
-    ridges :: term(),
-    preliminary_surface_level :: term(),
-    final_density :: term(),
-    vein_toggle :: term(),
-    vein_ridged :: term(),
-    vein_gap :: term()
+    barrier :: wg_density:ast(),
+    fluid_level_floodedness :: wg_density:ast(),
+    fluid_level_spread :: wg_density:ast(),
+    lava :: wg_density:ast(),
+    temperature :: wg_density:ast(),
+    vegetation :: wg_density:ast(),
+    continents :: wg_density:ast(),
+    erosion :: wg_density:ast(),
+    depth :: wg_density:ast(),
+    ridges :: wg_density:ast(),
+    preliminary_surface_level :: wg_density:ast(),
+    final_density :: wg_density:ast(),
+    vein_toggle :: wg_density:ast(),
+    vein_ridged :: wg_density:ast(),
+    vein_gap :: wg_density:ast()
 }.
 
 -record #wg_seed_config{
@@ -115,6 +117,25 @@ Shared records and types for the worldgen subsystem (`src/worldgen/`).
     vein_gap = <<>> :: binary()
 }.
 
+-record #wg_structure_piece{
+    template :: binary(),
+    origin :: {integer(), integer(), integer()},
+    rotation = 0 :: 0 | 90 | 180 | 270,
+    bounding_box :: {integer(), integer(), integer(), integer(), integer(), integer()},
+    processors = [] :: term(),
+    projection = rigid :: rigid | terrain_matching
+}.
+
+-record #wg_structure_start{
+    structure :: binary(),
+    structure_type :: binary(),
+    chunk_x :: integer(),
+    chunk_z :: integer(),
+    bounding_box :: {integer(), integer(), integer(), integer(), integer(), integer()},
+    terrain_adaptation = none :: atom(),
+    pieces = [] :: [#wg_structure_piece{}]
+}.
+
 -record #proto_chunk{
     x :: integer(),
     z :: integer(),
@@ -122,13 +143,17 @@ Shared records and types for the worldgen subsystem (`src/worldgen/`).
     max_y = 320 :: integer(),
     status = empty :: wg_stage(),
     sections = #{} :: #{integer() => term()},
-    biomes = #{} :: #{integer() => term()},
-    heightmaps = #{} :: #{atom() => term()},
+    biomes = #{} :: #{integer() => non_neg_integer() | [non_neg_integer()]},
+    heightmaps = #{} :: #{atom() => [integer()]},
     density_grid = undefined :: undefined | #wg_density_grid{},
     aquifer_inputs = undefined :: undefined | #wg_aquifer_inputs{},
     aquifer_state = undefined :: term(),
     carver_mask = undefined :: term(),
     block_entities = [] :: list(),
     structure_starts = #{} :: map(),
-    structure_references = #{} :: map()
+    structure_references = #{} :: map(),
+    sky_light = #{} :: #{integer() => binary()},
+    block_light = #{} :: #{integer() => binary()},
+    light_data = undefined :: undefined | #packet_records:light_data{},
+    spawn_entities = [] :: [map()]
 }.

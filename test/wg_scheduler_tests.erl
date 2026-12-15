@@ -43,7 +43,7 @@ sup_spec_test() ->
     {ok, {{one_for_all, 0, 1}, Children}} = sup:init([]),
     ChildIds = [Id || {Id, _, _, _, _, _} <- Children],
     ?assertEqual(
-        [pg, wg_config_init, chunk_sup, world_manager, wg_scheduler, listen],
+        [pg, wg_config_init, chunk_sup, world_manager, wg_scheduler, wg_stage_manager, listen],
         ChildIds
     ),
     ?assertEqual(ok, supervisor:check_childspecs(Children)).

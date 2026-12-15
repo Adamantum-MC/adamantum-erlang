@@ -25,7 +25,8 @@
     status = empty :: empty | generating | ready,
     chunk = undefined :: undefined | #chunk_records:chunk_column{},
     generator :: fun((integer(), integer()) -> #chunk_records:chunk_column{}),
-    worker_pid = undefined :: undefined | pid() | {scheduled, pid(), reference()},
+    use_staged = true :: boolean(),
+    worker_pid = undefined :: undefined | pid() | {scheduled, pid(), reference()} | {staged, pid(), reference()},
     worker_ref = undefined :: undefined | reference(),
     waiters = [] :: [{gen_server:from(), term()}],
     subscribers = [] :: [pid()]
@@ -66,14 +67,18 @@ set_block(PID, BlockX, BlockY, BlockZ, BlockId) ->
 %% gen_server callbacks
 
 init([{ChunkX, ChunkZ}, Opts]) when is_integer(ChunkX), is_integer(ChunkZ), is_map(Opts) ->
-    DefaultGen = application:get_env(adamantum, chunk_generator, fun default_generator/2),
-    Generator = case maps:get(generator, Opts, DefaultGen) of
-        Gen when is_function(Gen, 2) -> Gen
+    AppGen = application:get_env(adamantum, chunk_generator, undefined),
+    OptGen = maps:get(generator, Opts, undefined),
+    {Generator, UseStaged} = case {OptGen, AppGen} of
+        {Gen, _} when is_function(Gen, 2) -> {Gen, false};
+        {undefined, Gen} when is_function(Gen, 2) -> {Gen, false};
+        {undefined, undefined} -> {fun default_generator/2, true}
     end,
     {ok, #state{
         chunk_x = ChunkX,
         chunk_z = ChunkZ,
-        generator = Generator
+        generator = Generator,
+        use_staged = UseStaged
     }, {continue, load_or_generate}}.
 
 handle_continue(load_or_generate, #state{chunk_x = CX, chunk_z = CZ} = State) ->
@@ -144,14 +149,28 @@ handle_info({wg_job_done, JobRef, ChunkColumn},
     erlang:demonitor(MonRef, [flush]),
     {noreply, finish_generation(ChunkColumn, State)};
 
+handle_info({wg_stage_done, ReqRef, ChunkColumn},
+            #state{worker_pid = {staged, _StagePid, ReqRef}, worker_ref = MonRef} = State) when is_reference(MonRef) ->
+    erlang:demonitor(MonRef, [flush]),
+    {noreply, finish_generation(ChunkColumn, State)};
+
 handle_info({wg_job_error, JobRef, Reason},
             #state{worker_pid = {scheduled, _SchedulerPid, JobRef}, worker_ref = MonRef} = State) when is_reference(MonRef) ->
+    erlang:demonitor(MonRef, [flush]),
+    {noreply, fail_generation(Reason, State)};
+
+handle_info({wg_stage_error, ReqRef, Reason},
+            #state{worker_pid = {staged, _StagePid, ReqRef}, worker_ref = MonRef} = State) when is_reference(MonRef) ->
     erlang:demonitor(MonRef, [flush]),
     {noreply, fail_generation(Reason, State)};
 
 handle_info({'DOWN', MonRef, process, SchedulerPid, Reason},
             #state{worker_pid = {scheduled, SchedulerPid, _JobRef}, worker_ref = MonRef} = State) ->
     {noreply, fail_generation({scheduler_down, Reason}, State)};
+
+handle_info({'DOWN', MonRef, process, StagePid, Reason},
+            #state{worker_pid = {staged, StagePid, _ReqRef}, worker_ref = MonRef} = State) ->
+    {noreply, fail_generation({stage_manager_down, Reason}, State)};
 
 handle_info({'DOWN', MonRef, process, WorkerPid, Reason},
             #state{worker_pid = WorkerPid, worker_ref = MonRef} = State) ->
@@ -170,6 +189,11 @@ terminate(_Reason, #state{worker_pid = WorkerPid, worker_ref = MonRef, chunk_x =
                 undefined -> ok
             end,
             wg_scheduler:cancel(SchedulerPid, JobRef);
+        {staged, _StagePid, _ReqRef} ->
+            case MonRef of
+                Ref when is_reference(Ref) -> erlang:demonitor(Ref, [flush]);
+                undefined -> ok
+            end;
         Pid when is_pid(Pid) ->
             case MonRef of
                 Ref when is_reference(Ref) -> erlang:demonitor(Ref, [flush]);
@@ -192,35 +216,51 @@ code_change(_OldVsn, State, _Extra) ->
 
 %% Internal helpers
 
-start_generation(#state{chunk_x = CX, chunk_z = CZ, generator = Gen} = State) ->
-    case whereis(wg_scheduler) of
-        SchedulerPid when is_pid(SchedulerPid) ->
-            MonRef = erlang:monitor(process, SchedulerPid),
-            {ok, JobRef} = wg_scheduler:submit(
-                SchedulerPid,
-                {CX, CZ},
-                fun() -> Gen(CX, CZ) end,
-                #{owner => self()}
-            ),
+start_generation(#state{chunk_x = CX, chunk_z = CZ, generator = Gen, use_staged = UseStaged} = State) ->
+    StagePid = case UseStaged of
+        true -> whereis(wg_stage_manager);
+        false -> undefined
+    end,
+    case StagePid of
+        SPid when is_pid(SPid) ->
+            MonRef = erlang:monitor(process, SPid),
+            {ok, ReqRef} = wg_stage_manager:request_chunk(SPid, {CX, CZ}, self()),
             State#state{
                 status = generating,
-                worker_pid = {scheduled, SchedulerPid, JobRef},
+                worker_pid = {staged, SPid, ReqRef},
                 worker_ref = MonRef
             };
         _ ->
-            Self = self(),
-            {WorkerPid, MonRef} = spawn_monitor(fun() ->
-                ChunkColumn = Gen(CX, CZ),
-                Self ! {chunk_generated, self(), ChunkColumn}
-            end),
-            State#state{
-                status = generating,
-                worker_pid = WorkerPid,
-                worker_ref = MonRef
-            }
+            case whereis(wg_scheduler) of
+                SchedulerPid when is_pid(SchedulerPid) ->
+                    MonRef = erlang:monitor(process, SchedulerPid),
+                    {ok, JobRef} = wg_scheduler:submit(
+                        SchedulerPid,
+                        {CX, CZ},
+                        fun() -> Gen(CX, CZ) end,
+                        #{owner => self(), lease => single}
+                    ),
+                    State#state{
+                        status = generating,
+                        worker_pid = {scheduled, SchedulerPid, JobRef},
+                        worker_ref = MonRef
+                    };
+                _ ->
+                    Self = self(),
+                    {WorkerPid, MonRef} = spawn_monitor(fun() ->
+                        ChunkColumn = Gen(CX, CZ),
+                        Self ! {chunk_generated, self(), ChunkColumn}
+                    end),
+                    State#state{
+                        status = generating,
+                        worker_pid = WorkerPid,
+                        worker_ref = MonRef
+                    }
+            end
     end.
 
 finish_generation(ChunkColumn, #state{chunk_x = CX, chunk_z = CZ} = State) ->
+    try world_manager:save_chunk({CX, CZ}, ChunkColumn) catch _:_ -> ok end,
     Waiters = lists:reverse(State#state.waiters),
     Subscribers = lists:reverse(State#state.subscribers),
     State1 = State#state{
@@ -313,4 +353,5 @@ add_subscriber(Pid, Subs) ->
     end.
 
 default_generator(X, Z) ->
-    chunk:normal_chunk_column(X, Z).
+    wg_config:ensure_initialized(),
+    wg_pipeline:generate_chunk(X, Z).

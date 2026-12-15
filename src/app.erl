@@ -25,6 +25,7 @@ start(_StartType, _StartArgs) ->
     world_manager:setup(),
     world_manager:clear_chunk_table(),
     player_manager:setup(),
+    application:set_env(adamantum, wg_noise_backend, wg_noise_nif),
 %%    player_manager:clear_player_table(),
     sup:start_link().
 

@@ -76,7 +76,7 @@ pre-resolved common terrain block state IDs stored once in
     properties/1
 ]).
 
-%% O(1) predicates
+%% O(1) predicates, tags & light properties
 -export([
     flags/1,
     is_air/1,
@@ -85,11 +85,16 @@ pre-resolved common terrain block state IDs stored once in
     is_fluid/1,
     is_stone/1,
     is_deepslate/1,
+    is_leaves/1,
     is_bedrock/1,
     is_solid/1,
     is_opaque/1,
     is_transparent/1,
-    is_replaceable/1
+    is_replaceable/1,
+    is_in_tag/2,
+    tag_atoms/1,
+    light_emission/1,
+    light_opacity/1
 ]).
 
 -define(PT_KEY, {wg_blocks, table}).
@@ -280,6 +285,13 @@ is_deepslate(Id) when is_integer(Id) ->
 is_deepslate(_) ->
     false.
 
+-spec is_leaves(integer()) -> boolean().
+is_leaves(Id) when is_integer(Id) ->
+    #{leaves_ranges := Ranges} = get_table(),
+    in_ranges(Id, Ranges);
+is_leaves(_) ->
+    false.
+
 -spec is_bedrock(integer()) -> boolean().
 is_bedrock(Id) ->
     Id =:= bedrock().
@@ -299,6 +311,58 @@ is_transparent(Id) ->
 -spec is_replaceable(integer()) -> boolean().
 is_replaceable(Id) ->
     (flags(Id) band ?FLAG_REPLACEABLE) =/= 0.
+
+-doc "Return `true` when block state `Id` belongs to block tag `TagName` (`<<\"#minecraft:...\">>` or `<<\"minecraft:...\">>`).".
+-spec is_in_tag(integer(), binary()) -> boolean().
+is_in_tag(Id, TagName) when is_integer(Id), Id >= 0, is_binary(TagName) ->
+    NormTag = normalize_tag_name(TagName),
+    #{tag_sets := TagSets} = get_table(),
+    case maps:find(NormTag, TagSets) of
+        {ok, AtomSet} ->
+            try block_type_registry:id_to_name(Id) of
+                NameAtom -> maps:is_key(NameAtom, AtomSet)
+            catch
+                error:unknown_id -> false
+            end;
+        error ->
+            false
+    end;
+is_in_tag(_, _) ->
+    false.
+
+-doc "Return the resolved `#{atom() => true}` block-name set for `TagName`.".
+-spec tag_atoms(binary()) -> #{atom() => true}.
+tag_atoms(TagName) when is_binary(TagName) ->
+    NormTag = normalize_tag_name(TagName),
+    #{tag_sets := TagSets} = get_table(),
+    maps:get(NormTag, TagSets, #{}).
+
+-doc "Return block light emission (`0..15`) for block state `Id` in O(1).".
+-spec light_emission(integer()) -> 0..15.
+light_emission(Id) when is_integer(Id), Id >= 0 ->
+    #{max_id := MaxId, light_emission := Bin} = get_table(),
+    if
+        Id =< MaxId -> binary:at(Bin, Id);
+        true -> 0
+    end;
+light_emission(_) ->
+    0.
+
+-doc "Return light attenuation opacity (`0..15`) for block state `Id` in O(1).".
+-spec light_opacity(integer()) -> 0..15.
+light_opacity(Id) when is_integer(Id), Id >= 0 ->
+    #{max_id := MaxId, light_opacity := Bin} = get_table(),
+    if
+        Id =< MaxId -> binary:at(Bin, Id);
+        true -> 0
+    end;
+light_opacity(_) ->
+    0.
+
+normalize_tag_name(<<"#", Rest/binary>>) ->
+    Rest;
+normalize_tag_name(TagName) ->
+    TagName.
 
 %%====================================================================
 %% Internal Table Building
@@ -392,15 +456,25 @@ in_ranges(Id, [{Min, Max} | Rest]) ->
 build_table(TagsDir) ->
     TagSets = load_tag_sets(TagsDir),
     Classifier = build_classifier(TagSets),
-    {MaxId, FlagsBin, RangesMap} = scan_states(0, Classifier, [], undefined, #{}),
+    {MaxId, FlagsBin, EmissionBin, OpacityBin, RangesMap} =
+        scan_states(0, Classifier, [], [], [], undefined, #{}),
     Common = build_common_map(),
     DeepslateRanges = maps:get('minecraft:deepslate', RangesMap, []),
+    LeavesSet = maps:get(leaves, Classifier, #{}),
+    LeavesRanges = lists:sort(lists:flatmap(
+        fun(Atom) -> maps:get(Atom, RangesMap, []) end,
+        maps:keys(LeavesSet)
+    )),
     #{
         max_id => MaxId,
         flags => FlagsBin,
+        light_emission => EmissionBin,
+        light_opacity => OpacityBin,
+        tag_sets => TagSets,
         common => Common,
         ranges => RangesMap,
-        deepslate_ranges => DeepslateRanges
+        deepslate_ranges => DeepslateRanges,
+        leaves_ranges => LeavesRanges
     }.
 
 build_common_map() ->
@@ -457,20 +531,116 @@ build_common_map() ->
         || Atom <- CommonAtoms
     ]).
 
-scan_states(Id, Classifier, FlagsAcc, CurRun, RangesAcc) ->
+scan_states(Id, Classifier, FlagsAcc, EmisAcc, OpacAcc, CurRun, RangesAcc) ->
     try block_type_registry:id_to_name(Id) of
         NameAtom ->
             Props = block_properties_registry:id_to_properties(Id),
             FlagByte = compute_flags(NameAtom, Props, Classifier),
+            EmissionByte = compute_light_emission(NameAtom, Props),
+            OpacityByte = compute_light_opacity(NameAtom, FlagByte, Classifier),
             NewFlagsAcc = [FlagByte | FlagsAcc],
+            NewEmisAcc = [EmissionByte | EmisAcc],
+            NewOpacAcc = [OpacityByte | OpacAcc],
             {NewRun, NewRanges} = extend_run(Id, NameAtom, CurRun, RangesAcc),
-            scan_states(Id + 1, Classifier, NewFlagsAcc, NewRun, NewRanges)
+            scan_states(Id + 1, Classifier, NewFlagsAcc, NewEmisAcc, NewOpacAcc, NewRun, NewRanges)
     catch
         error:unknown_id ->
             FinalRanges = finish_run(CurRun, RangesAcc),
             ReversedRanges = maps:map(fun(_K, V) -> lists:reverse(V) end, FinalRanges),
             FlagsBin = list_to_binary(lists:reverse(FlagsAcc)),
-            {Id - 1, FlagsBin, ReversedRanges}
+            EmissionBin = list_to_binary(lists:reverse(EmisAcc)),
+            OpacityBin = list_to_binary(lists:reverse(OpacAcc)),
+            {Id - 1, FlagsBin, EmissionBin, OpacityBin, ReversedRanges}
+    end.
+
+compute_light_emission('minecraft:light', Props) ->
+    case maps:get(<<"level">>, Props, <<"15">>) of
+        Bin when is_binary(Bin) ->
+            try min(15, max(0, binary_to_integer(Bin))) catch _:_ -> 15 end;
+        _ -> 15
+    end;
+compute_light_emission('minecraft:lava', _Props) -> 15;
+compute_light_emission('minecraft:glowstone', _Props) -> 15;
+compute_light_emission('minecraft:sea_lantern', _Props) -> 15;
+compute_light_emission('minecraft:shroomlight', _Props) -> 15;
+compute_light_emission('minecraft:ochre_froglight', _Props) -> 15;
+compute_light_emission('minecraft:verdant_froglight', _Props) -> 15;
+compute_light_emission('minecraft:pearlescent_froglight', _Props) -> 15;
+compute_light_emission('minecraft:beacon', _Props) -> 15;
+compute_light_emission('minecraft:jack_o_lantern', _Props) -> 15;
+compute_light_emission('minecraft:lantern', _Props) -> 15;
+compute_light_emission('minecraft:fire', _Props) -> 15;
+compute_light_emission('minecraft:conduit', _Props) -> 15;
+compute_light_emission('minecraft:end_gateway', _Props) -> 15;
+compute_light_emission('minecraft:campfire', Props) ->
+    case maps:get(<<"lit">>, Props, <<"true">>) of <<"true">> -> 15; _ -> 0 end;
+compute_light_emission('minecraft:redstone_lamp', Props) ->
+    case maps:get(<<"lit">>, Props, <<"false">>) of <<"true">> -> 15; _ -> 0 end;
+compute_light_emission('minecraft:torch', _Props) -> 14;
+compute_light_emission('minecraft:wall_torch', _Props) -> 14;
+compute_light_emission('minecraft:copper_torch', _Props) -> 14;
+compute_light_emission('minecraft:end_rod', _Props) -> 14;
+compute_light_emission('minecraft:cave_vines', Props) ->
+    case maps:get(<<"berries">>, Props, <<"false">>) of <<"true">> -> 14; _ -> 0 end;
+compute_light_emission('minecraft:cave_vines_plant', Props) ->
+    case maps:get(<<"berries">>, Props, <<"false">>) of <<"true">> -> 14; _ -> 0 end;
+compute_light_emission('minecraft:furnace', Props) ->
+    case maps:get(<<"lit">>, Props, <<"false">>) of <<"true">> -> 13; _ -> 0 end;
+compute_light_emission('minecraft:blast_furnace', Props) ->
+    case maps:get(<<"lit">>, Props, <<"false">>) of <<"true">> -> 13; _ -> 0 end;
+compute_light_emission('minecraft:smoker', Props) ->
+    case maps:get(<<"lit">>, Props, <<"false">>) of <<"true">> -> 13; _ -> 0 end;
+compute_light_emission('minecraft:nether_portal', _Props) -> 11;
+compute_light_emission('minecraft:soul_lantern', _Props) -> 10;
+compute_light_emission('minecraft:soul_torch', _Props) -> 10;
+compute_light_emission('minecraft:soul_wall_torch', _Props) -> 10;
+compute_light_emission('minecraft:soul_fire', _Props) -> 10;
+compute_light_emission('minecraft:crying_obsidian', _Props) -> 10;
+compute_light_emission('minecraft:soul_campfire', Props) ->
+    case maps:get(<<"lit">>, Props, <<"true">>) of <<"true">> -> 10; _ -> 0 end;
+compute_light_emission('minecraft:enchanting_table', _Props) -> 7;
+compute_light_emission('minecraft:ender_chest', _Props) -> 7;
+compute_light_emission('minecraft:glow_lichen', _Props) -> 7;
+compute_light_emission('minecraft:redstone_torch', Props) ->
+    case maps:get(<<"lit">>, Props, <<"true">>) of <<"true">> -> 7; _ -> 0 end;
+compute_light_emission('minecraft:redstone_wall_torch', Props) ->
+    case maps:get(<<"lit">>, Props, <<"true">>) of <<"true">> -> 7; _ -> 0 end;
+compute_light_emission('minecraft:sculk_catalyst', _Props) -> 6;
+compute_light_emission('minecraft:sea_pickle', Props) ->
+    case maps:get(<<"waterlogged">>, Props, <<"true">>) of
+        <<"true">> ->
+            Pickles = try binary_to_integer(maps:get(<<"pickles">>, Props, <<"1">>)) catch _:_ -> 1 end,
+            min(15, 3 + 3 * Pickles);
+        _ -> 0
+    end;
+compute_light_emission('minecraft:amethyst_cluster', _Props) -> 5;
+compute_light_emission('minecraft:large_amethyst_bud', _Props) -> 4;
+compute_light_emission('minecraft:magma_block', _Props) -> 3;
+compute_light_emission('minecraft:medium_amethyst_bud', _Props) -> 2;
+compute_light_emission('minecraft:small_amethyst_bud', _Props) -> 1;
+compute_light_emission('minecraft:brown_mushroom', _Props) -> 1;
+compute_light_emission('minecraft:brewing_stand', _Props) -> 1;
+compute_light_emission(_, _) -> 0.
+
+compute_light_opacity(Name, FlagByte, #{leaves := LeavesSet}) ->
+    IsAir = (FlagByte band ?FLAG_AIR) =/= 0,
+    IsOpaque = (FlagByte band ?FLAG_OPAQUE) =/= 0,
+    IsWater = (FlagByte band ?FLAG_WATER) =/= 0,
+    IsLava = (FlagByte band ?FLAG_LAVA) =/= 0,
+    if
+        IsAir -> 0;
+        IsOpaque -> 15;
+        IsLava -> 15;
+        Name =:= 'minecraft:tinted_glass' -> 15;
+        IsWater -> 1;
+        Name =:= 'minecraft:ice' -> 1;
+        Name =:= 'minecraft:frosted_ice' -> 1;
+        Name =:= 'minecraft:cobweb' -> 1;
+        true ->
+            case maps:is_key(Name, LeavesSet) of
+                true -> 1;
+                false -> 0
+            end
     end.
 
 extend_run(Id, NameAtom, undefined, RangesAcc) ->

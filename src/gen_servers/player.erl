@@ -172,7 +172,9 @@ handle_info({chunk_ready, {CX, CZ}, ChunkColumn}, State = #state{state_of_play =
     case is_chunk_in_render_distance({CX, CZ}, State#state.current_chunk, State#state.render_distance) of
         true ->
             Record = chunk:chunk_column_to_level_chunk_record(ChunkColumn),
-            {ok, NewState} = player:send_message('minecraft:level_chunk_with_light', Record, State),
+            {ok, S1} = player:send_message('minecraft:chunk_batch_start', [], State),
+            {ok, S2} = player:send_message('minecraft:level_chunk_with_light', Record, S1),
+            {ok, NewState} = player:send_message('minecraft:chunk_batch_finished', 1, S2),
             {noreply, NewState};
         false ->
             {noreply, State}
@@ -352,6 +354,8 @@ decode_message(Data, State) ->
             minecraft_player_action(Record, State);
         {'minecraft:player_input', Record} ->
             minecraft_player_input(Record, State);
+        {'minecraft:chunk_batch_received', _Record} ->
+            {ok, State};
         _ ->
             io:format("Error: Unknown message type, decode: ~p~n", [Data]),
             {ok, State}
@@ -428,7 +432,7 @@ minecraft_finish_configuration(_Record, State) ->
         max_players = 20,
         view_distance = 12,
         simulation_distance = 12,
-        reduced_debug_info = true,
+        reduced_debug_info = false,
         enable_respawn_screen = true,
         do_limited_crafting = false,
         dimension_type = 0,
@@ -444,10 +448,24 @@ minecraft_finish_configuration(_Record, State) ->
         online_mode = false,
         enforces_secure_chat = false
     },
-    NewState1 = NewState#state{game_mode = LoginPacket#packet_records:'minecraft:login'.game_mode},
+    SpawnPosData = resolve_spawn_position(NewState#state.player_data),
+    NewState1 = NewState#state{
+        game_mode = LoginPacket#packet_records:'minecraft:login'.game_mode,
+        player_data = SpawnPosData
+    },
     {ok, NewState2} = player:send_message('minecraft:login', LoginPacket, NewState1),
     GameEvent = #packet_records:'minecraft:game_event'{event = 13, value = 0.0},
-    {ok, NewState3} = player:send_message('minecraft:game_event', GameEvent, NewState2),
+    {ok, NewState3a} = player:send_message('minecraft:game_event', GameEvent, NewState2),
+    SpawnBlockPos = #packet_records:position{
+        x = trunc(SpawnPosData#player_records:player_position.x),
+        y = trunc(SpawnPosData#player_records:player_position.y),
+        z = trunc(SpawnPosData#player_records:player_position.z)
+    },
+    {ok, NewState3} = player:send_message(
+        'minecraft:set_default_spawn_position',
+        {"minecraft:overworld", SpawnBlockPos, 0.0, 0.0},
+        NewState3a
+    ),
     PlayerPosition = #packet_records:'minecraft:player_position'{
         teleport_id = 100,
         x = (NewState3#state.player_data)#player_records:player_position.x,
@@ -1080,6 +1098,12 @@ encode_message(PacketName, Record, State) ->
             encode_set_chunk_cache_center(Record, State);
         set_chunk_cache_center ->
             encode_set_chunk_cache_center(Record, State);
+        'minecraft:chunk_batch_start' ->
+            {{'minecraft:chunk_batch_start', []}, State};
+        'minecraft:chunk_batch_finished' ->
+            encode_chunk_batch_finished(Record, State);
+        'minecraft:set_default_spawn_position' ->
+            encode_set_default_spawn_position(Record, State);
         'minecraft:forget_level_chunk' ->
             encode_forget_level_chunk(Record, State);
         forget_level_chunk ->
@@ -1398,6 +1422,66 @@ update_current_chunk(ChunkX, ChunkZ, #state{} = State) ->
 update_current_chunk(_ChunkX, _ChunkZ, State) ->
     %% Tests may encode with State = undefined.
     State.
+
+encode_chunk_batch_finished(Count, State) when is_integer(Count) ->
+    {{'minecraft:chunk_batch_finished', [Count]}, State};
+encode_chunk_batch_finished({'minecraft:chunk_batch_finished', Fields}, State) ->
+    {{'minecraft:chunk_batch_finished', Fields}, State}.
+
+encode_set_default_spawn_position({Dim, Pos, Yaw, Pitch}, State) ->
+    {{'minecraft:set_default_spawn_position', [Dim, Pos, Yaw, Pitch]}, State};
+encode_set_default_spawn_position({'minecraft:set_default_spawn_position', Fields}, State) ->
+    {{'minecraft:set_default_spawn_position', Fields}, State}.
+
+resolve_spawn_position(CurrentPos) ->
+    case whereis(world_manager) of
+        undefined ->
+            CurrentPos;
+        _Pid ->
+            try
+                MgrPid = world_manager:get_chunk_manager(0, 0),
+                {ok, #chunk_records:chunk_column{
+                    min_y = MinY,
+                    max_y = MaxY,
+                    heightmaps = HMs,
+                    chunk_sections = Secs
+                }} = chunk_manager:get_chunk(MgrPid),
+                MB = maps:get(motion_blocking, HMs, []),
+                Height = MaxY - MinY,
+                case MB of
+                    [] -> CurrentPos;
+                    _ ->
+                        {BX, BY, BZ} = pick_dry_spawn_in_chunk(Secs, MB, MinY, Height),
+                        CurrentPos#player_records:player_position{
+                            x = float(BX) + 0.5,
+                            y = float(BY),
+                            z = float(BZ) + 0.5
+                        }
+                end
+            catch
+                _:_ -> CurrentPos
+            end
+    end.
+
+pick_dry_spawn_in_chunk(Secs, MB, MinY, Height) ->
+    Candidates = [{LX, LZ} || LX <- lists:seq(0, 15), LZ <- lists:seq(0, 15)],
+    find_dry_spawn_col(Candidates, Secs, MB, MinY, Height, {0, wg_heightmaps:get_height(MB, 0, 0, MinY, Height), 0}).
+
+find_dry_spawn_col([], _Secs, _MB, _MinY, _Height, Fallback) ->
+    Fallback;
+find_dry_spawn_col([{LX, LZ} | Rest], Secs, MB, MinY, Height, Fallback) ->
+    SurfY = wg_heightmaps:get_height(MB, LX, LZ, MinY, Height),
+    GroundY = SurfY - 1,
+    case maps:find(GroundY bsr 4, Secs) of
+        {ok, Sec} ->
+            TopId = chunk:get_block_at_index(Sec, LX, GroundY band 15, LZ),
+            case (not chunk:is_air(TopId)) andalso (not chunk:is_fluid(TopId)) of
+                true -> {LX, SurfY, LZ};
+                false -> find_dry_spawn_col(Rest, Secs, MB, MinY, Height, Fallback)
+            end;
+        error ->
+            find_dry_spawn_col(Rest, Secs, MB, MinY, Height, Fallback)
+    end.
 
 encode_forget_level_chunk(#packet_records:'minecraft:forget_level_chunk'{chunk_z = ChunkZ, chunk_x = ChunkX}, State) ->
     {{'minecraft:forget_level_chunk', [ChunkZ, ChunkX]}, State};

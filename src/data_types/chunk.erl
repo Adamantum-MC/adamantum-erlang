@@ -457,28 +457,48 @@ default_heightmaps_nbt() ->
 
 chunk_column_to_level_chunk_record({ok, ChunkColumn}) ->
     chunk_column_to_level_chunk_record(ChunkColumn);
-chunk_column_to_level_chunk_record(#chunk_records:chunk_column{x = X, z = Z} = ChunkColumn) ->
+chunk_column_to_level_chunk_record(#chunk_records:chunk_column{
+    x = X,
+    z = Z,
+    heightmaps = Heightmaps,
+    block_entities = BlockEntities,
+    light = MaybeLight
+} = ChunkColumn) ->
     DataBinary = encode_chunk_column_data(ChunkColumn),
+    LightData = case MaybeLight of
+        undefined -> default_light_data();
+        #packet_records:light_data{} = LD -> LD
+    end,
     #chunk_records:'minecraft:level_chunk_with_light'{
         chunk_x = X,
         chunk_z = Z,
-        heightmaps = [],
+        heightmaps = wg_heightmaps:to_network_heightmaps(Heightmaps),
         data = DataBinary,
-        block_entities = [],
-        light = default_light_data()
+        block_entities = BlockEntities,
+        light = LightData
     }.
 
 chunk_column_to_level_chunk_tuple({ok, ChunkColumn}) ->
     chunk_column_to_level_chunk_tuple(ChunkColumn);
-chunk_column_to_level_chunk_tuple(#chunk_records:chunk_column{x = X, z = Z} = ChunkColumn) ->
+chunk_column_to_level_chunk_tuple(#chunk_records:chunk_column{
+    x = X,
+    z = Z,
+    heightmaps = Heightmaps,
+    block_entities = BlockEntities,
+    light = MaybeLight
+} = ChunkColumn) ->
     DataBinary = encode_chunk_column_data(ChunkColumn),
+    LightData = case MaybeLight of
+        undefined -> default_light_data();
+        #packet_records:light_data{} = LD -> LD
+    end,
     {'minecraft:level_chunk_with_light', [
         X,
         Z,
-        [],
+        wg_heightmaps:to_network_heightmaps(Heightmaps),
         DataBinary,
-        [],
-        default_light_data()
+        BlockEntities,
+        LightData
     ]}.
 
 

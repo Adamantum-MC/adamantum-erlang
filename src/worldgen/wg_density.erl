@@ -22,7 +22,8 @@ evaluates compiled ASTs with per-point (`cache_once`) and column (`cache_2d`
     compile/2,
     new_cache/0,
     eval/4,
-    eval/5
+    eval/5,
+    is_y_independent/1
 ]).
 
 -type density_registry() :: #{binary() => term()}.
@@ -186,6 +187,44 @@ eval(Ast, X, Y, Z, #eval_cache{last_pos = LastPos, cache_2d = Cache2D, point_cac
         cache_2d = Cache2D1,
         point_cache = PointCache1
     }}.
+
+-doc "Return `true` when a compiled density AST evaluates identically for all `Y` at a given `{X, Z}`.".
+-spec is_y_independent(ast()) -> boolean().
+is_y_independent({const, _}) -> true;
+is_y_independent({flat_cache, _, _}) -> true;
+is_y_independent({cache_2d, _, _}) -> true;
+is_y_independent({shift_a, _}) -> true;
+is_y_independent({shift_b, _}) -> true;
+is_y_independent({find_top_surface, _, _, _, _}) -> true;
+is_y_independent({y_clamped_gradient, _, _, _, _}) -> false;
+is_y_independent({old_blended_noise, _}) -> false;
+is_y_independent({noise, _, _, YScale}) -> YScale == 0.0;
+is_y_independent({shifted_noise, _, SX, SY, SZ, _, YScale}) ->
+    YScale == 0.0 andalso is_y_independent(SX) andalso is_y_independent(SY) andalso is_y_independent(SZ);
+is_y_independent({add, A, B}) -> is_y_independent(A) andalso is_y_independent(B);
+is_y_independent({mul, A, B}) -> is_y_independent(A) andalso is_y_independent(B);
+is_y_independent({min, A, B}) -> is_y_independent(A) andalso is_y_independent(B);
+is_y_independent({max, A, B}) -> is_y_independent(A) andalso is_y_independent(B);
+is_y_independent({abs, A}) -> is_y_independent(A);
+is_y_independent({square, A}) -> is_y_independent(A);
+is_y_independent({cube, A}) -> is_y_independent(A);
+is_y_independent({half_negative, A}) -> is_y_independent(A);
+is_y_independent({quarter_negative, A}) -> is_y_independent(A);
+is_y_independent({squeeze, A}) -> is_y_independent(A);
+is_y_independent({invert, A}) -> is_y_independent(A);
+is_y_independent({clamp, A, _, _}) -> is_y_independent(A);
+is_y_independent({cache_once, _, A}) -> is_y_independent(A);
+is_y_independent({range_choice, In, _, _, A, B}) ->
+    is_y_independent(In) andalso is_y_independent(A) andalso is_y_independent(B);
+is_y_independent({interval_select, In, _, Funs}) ->
+    is_y_independent(In) andalso lists:all(fun is_y_independent/1, tuple_to_list(Funs));
+is_y_independent({spline, Coord, _, Vals, _}) ->
+    is_y_independent(Coord) andalso lists:all(fun is_spline_val_y_independent/1, tuple_to_list(Vals)).
+
+-spec is_spline_val_y_independent(spline_point_val()) -> boolean().
+is_spline_val_y_independent({const, _}) -> true;
+is_spline_val_y_independent({nested, Coord, _, Vals, _}) ->
+    is_y_independent(Coord) andalso lists:all(fun is_spline_val_y_independent/1, tuple_to_list(Vals)).
 
 %%====================================================================
 %% Compiler Internals

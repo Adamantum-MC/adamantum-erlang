@@ -24,7 +24,8 @@ octave initialization.
     wrap/1,
     sample/4,
     sample/7,
-    get_octave_noise/2
+    get_octave_noise/2,
+    to_nif_term/1
 ]).
 
 -record #improved_noise{
@@ -203,6 +204,13 @@ get_octave_noise(#perlin_noise{octave_tuple = Tuple}, Index)
   when is_integer(Index), Index >= 0, Index < tuple_size(Tuple) ->
     %% Octave 0 is at the end of the tuple (FirstOctave + N - 1 = 0).
     element(tuple_size(Tuple) - Index, Tuple).
+
+-doc "Convert an `improved_noise()` or `perlin_noise()` native record to plain Erlang terms for NIF compilation.".
+-spec to_nif_term(improved_noise() | perlin_noise()) -> tuple() | list().
+to_nif_term(#improved_noise{xo = Xo, yo = Yo, zo = Zo, perm = Perm}) ->
+    {Xo, Yo, Zo, Perm};
+to_nif_term(#perlin_noise{octaves = Octaves}) ->
+    [{to_nif_term(Imp), InputFactor, AmpFactor} || {Imp, InputFactor, AmpFactor} <- Octaves].
 
 %%====================================================================
 %% Internal Helpers

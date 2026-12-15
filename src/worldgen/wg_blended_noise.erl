@@ -9,7 +9,8 @@ octaves with vanilla Y-smearing and clamped interpolation scaled by `1 / 128`.
 -export_type([blended_noise/0]).
 -export([
     new/6,
-    sample/4
+    sample/4,
+    to_nif_term/1
 ]).
 
 -record #blended_noise{
@@ -95,6 +96,29 @@ sample(
                 0.0
         end,
     clamped_lerp(MinVal, MaxVal, Selector) / 128.0.
+
+-doc "Convert a `blended_noise()` native record into a plain Erlang tuple for NIF compilation.".
+-spec to_nif_term(blended_noise()) -> tuple().
+to_nif_term(#blended_noise{
+    min_octaves = MinOcts,
+    max_octaves = MaxOcts,
+    main_octaves = MainOcts,
+    xz_multiplier = XZMult,
+    y_multiplier = YMult,
+    xz_factor = XZFactor,
+    y_factor = YFactor,
+    smear_scale_multiplier = SmearMult
+}) ->
+    {
+        [wg_perlin:to_nif_term(O) || O <- MinOcts],
+        [wg_perlin:to_nif_term(O) || O <- MaxOcts],
+        [wg_perlin:to_nif_term(O) || O <- MainOcts],
+        XZMult,
+        YMult,
+        XZFactor,
+        YFactor,
+        SmearMult
+    }.
 
 %%====================================================================
 %% Internal Helpers

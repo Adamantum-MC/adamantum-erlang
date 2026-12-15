@@ -20,6 +20,7 @@ player_chunk_management_test_() ->
      end}.
 
 setup() ->
+    wg_config:ensure_initialized(),
     application:start(mnesia),
     world_manager:setup(),
     world_manager:clear_chunk_table(),
@@ -55,7 +56,8 @@ test_get_and_set_block() ->
     BlockZ = -16,
 
     %% Query block before modification
-    {ok, InitialBlock} = player:query_block(ManagerPid, BlockX, BlockY, BlockZ),
+    {ok, _InitialBlock} = player:query_block(ManagerPid, BlockX, BlockY, BlockZ),
+    {ok, InitialAdjacent} = player:query_block(ManagerPid, BlockX, 64, -15),
 
     %% Modify block to Stone (ID = 1)
     StoneId = 1,
@@ -67,7 +69,7 @@ test_get_and_set_block() ->
 
     %% Verify adjacent block at (-16, 64, -15) remains unchanged
     {ok, AdjacentBlock} = player:query_block(ManagerPid, BlockX, 64, -15),
-    ?assertEqual(InitialBlock, AdjacentBlock),
+    ?assertEqual(InitialAdjacent, AdjacentBlock),
 
     %% Out-of-bounds block returns not_found
     ?assertEqual({error, not_found}, player:query_block(ManagerPid, 0, 64, 0)).

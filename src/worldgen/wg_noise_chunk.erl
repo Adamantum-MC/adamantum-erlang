@@ -3,10 +3,11 @@
 Pure-Erlang `wg_noise_backend` implementation and cell-grid
 trilinear interpolation helpers.
 
-Evaluates real Overworld `final_density` (`5x5x49` corners) and
-`preliminary_surface_level` (`5x5` columns) via `wg_density` when
-`#wg_seed_config.noise_router` is present, or falls back to the
-flat sea-level baseline (`SeaLevel - WorldY`) when `noise_router =:= undefined`.
+Evaluates real Overworld `final_density` (`5x5x49` corners),
+`preliminary_surface_level` (`5x5` columns), and optional aquifer/ore-vein
+noise channels via `wg_density` when `#wg_seed_config.noise_router` is
+present, or falls back to the flat sea-level baseline (`SeaLevel - WorldY`)
+when `noise_router =:= undefined`.
 """.
 -behaviour(wg_noise_backend).
 
@@ -14,12 +15,14 @@ flat sea-level baseline (`SeaLevel - WorldY`) when `noise_router =:= undefined`.
     evaluate_chunk/3,
     corner_index/4,
     get_corner_density/4,
+    get_grid_corner/5,
     get_preliminary_surface/3,
-    sample_block_density/4
+    sample_block_density/4,
+    sample_grid_value/5
 ]).
 
 -doc """
-Evaluate chunk density grid and aquifer inputs in pure Erlang.
+Evaluate chunk density grid and aquifer/ore-vein inputs in pure Erlang.
 
 Retains the flat sea-level baseline (`SeaLevel - WorldY`) when
 `#wg_seed_config.noise_router =:= undefined`; otherwise evaluates the
@@ -34,26 +37,37 @@ evaluate_chunk(
         cell_width = CellW,
         cell_height = CellH,
         sea_level = SeaLevel,
+        aquifers_enabled = AquifersEnabled,
+        ore_veins_enabled = OreVeinsEnabled,
         noise_router = NoiseRouter
     } = SeedConfig,
     ChunkX,
     ChunkZ
 ) ->
     {CellXZ, CellY, CornerXZ, CornerY} = wg_noise_backend:grid_dimensions(SeedConfig),
-    {FinalDensity, PrelimSurface} = case NoiseRouter of
+    {
+        FinalDensity,
+        PrelimSurface,
+        Barrier,
+        Floodedness,
+        Spread,
+        Lava,
+        VeinToggle,
+        VeinRidged,
+        VeinGap
+    } = case NoiseRouter of
         undefined ->
             SurfaceFloat = float(SeaLevel),
             {
                 pack_baseline_density(CornerXZ, CornerY, MinY, CellH, SurfaceFloat),
-                binary:copy(<<SurfaceFloat:64/big-float>>, CornerXZ * CornerXZ)
+                binary:copy(<<SurfaceFloat:64/big-float>>, CornerXZ * CornerXZ),
+                <<>>, <<>>, <<>>, <<>>, <<>>, <<>>, <<>>
             };
-        #worldgen_records:wg_noise_router{
-            final_density = FinalAst,
-            preliminary_surface_level = PrelimAst
-        } ->
+        #worldgen_records:wg_noise_router{} = Router ->
             evaluate_router_grid(
-                FinalAst,
-                PrelimAst,
+                Router,
+                AquifersEnabled,
+                OreVeinsEnabled,
                 ChunkX * 16,
                 ChunkZ * 16,
                 CornerXZ,
@@ -79,11 +93,18 @@ evaluate_chunk(
     },
     AquiferInputs = #worldgen_records:wg_aquifer_inputs{
         chunk_x = ChunkX,
-        chunk_z = ChunkZ
+        chunk_z = ChunkZ,
+        barrier = Barrier,
+        fluid_level_floodedness = Floodedness,
+        fluid_level_spread = Spread,
+        lava = Lava,
+        vein_toggle = VeinToggle,
+        vein_ridged = VeinRidged,
+        vein_gap = VeinGap
     },
     {Grid, AquiferInputs}.
 
--doc "Compute the linear float index into `final_density` for a cell corner.".
+-doc "Compute the linear float index into a corner grid binary for a cell corner.".
 -spec corner_index(#worldgen_records:wg_density_grid{}, non_neg_integer(), non_neg_integer(), non_neg_integer()) ->
     non_neg_integer().
 corner_index(
@@ -100,6 +121,12 @@ corner_index(
 -spec get_corner_density(#worldgen_records:wg_density_grid{}, non_neg_integer(), non_neg_integer(), non_neg_integer()) ->
     float().
 get_corner_density(#worldgen_records:wg_density_grid{final_density = Bin} = Grid, CornerX, CornerYIdx, CornerZ) ->
+    get_grid_corner(Bin, Grid, CornerX, CornerYIdx, CornerZ).
+
+-doc "Read a corner float from any canonical corner grid binary (`5x5x49` layout).".
+-spec get_grid_corner(binary(), #worldgen_records:wg_density_grid{}, non_neg_integer(), non_neg_integer(), non_neg_integer()) ->
+    float().
+get_grid_corner(Bin, Grid, CornerX, CornerYIdx, CornerZ) ->
     ByteOffset = corner_index(Grid, CornerX, CornerYIdx, CornerZ) * 8,
     <<_:ByteOffset/binary, Val:64/big-float, _/binary>> = Bin,
     Val.
@@ -122,15 +149,23 @@ Sample trilinearly interpolated density for a block inside the chunk.
 `LocalX` and `LocalZ` are in `0..15`; `WorldY` is in `MinY..(MinY + Height - 1)`.
 """.
 -spec sample_block_density(#worldgen_records:wg_density_grid{}, 0..15, integer(), 0..15) -> float().
-sample_block_density(
+sample_block_density(#worldgen_records:wg_density_grid{final_density = Bin} = Grid, LocalX, WorldY, LocalZ) ->
+    sample_grid_value(Bin, Grid, LocalX, WorldY, LocalZ).
+
+-doc """
+Sample a trilinearly interpolated float from any canonical corner grid binary
+(`final_density`, `barrier`, `vein_toggle`, etc.) for a block inside the chunk.
+""".
+-spec sample_grid_value(binary(), #worldgen_records:wg_density_grid{}, 0..15, integer(), 0..15) -> float().
+sample_grid_value(
+    Bin,
     #worldgen_records:wg_density_grid{
         min_y = MinY,
         height = Height,
         cell_width = CellW,
         cell_height = CellH,
         corner_count_xz = CornerXZ,
-        corner_count_y = CornerY,
-        final_density = Bin
+        corner_count_y = CornerY
     },
     LocalX,
     WorldY,
@@ -175,9 +210,22 @@ pack_baseline_density(CornerXZ, CornerY, MinY, CellH, SeaLevelFloat) ->
     ]),
     binary:copy(ColumnBytes, CornerXZ * CornerXZ).
 
+-record #grid_acc{
+    density = [] :: [float()],
+    prelim = [] :: [float()],
+    barrier = [] :: [float()],
+    floodedness = [] :: [float()],
+    spread = [] :: [float()],
+    lava = [] :: [float()],
+    vein_toggle = [] :: [float()],
+    vein_ridged = [] :: [float()],
+    vein_gap = [] :: [float()]
+}.
+
 -spec evaluate_router_grid(
-    wg_density:ast(),
-    wg_density:ast(),
+    #worldgen_records:wg_noise_router{},
+    boolean(),
+    boolean(),
     integer(),
     integer(),
     pos_integer(),
@@ -185,63 +233,122 @@ pack_baseline_density(CornerXZ, CornerY, MinY, CellH, SeaLevelFloat) ->
     integer(),
     pos_integer(),
     pos_integer()
-) -> {binary(), binary()}.
-evaluate_router_grid(FinalAst, PrelimAst, BaseX, BaseZ, CornerXZ, CornerY, MinY, CellW, CellH) ->
+) -> {binary(), binary(), binary(), binary(), binary(), binary(), binary(), binary(), binary()}.
+evaluate_router_grid(Router, AquifersEnabled, OreVeinsEnabled, BaseX, BaseZ, CornerXZ, CornerY, MinY, CellW, CellH) ->
     Cache0 = wg_density:new_cache(),
-    {DensityAcc, PrelimAcc, _CacheFinal} = eval_cx(
+    {AccFinal, _CacheFinal} = eval_cx(
         0, CornerXZ, CornerY, BaseX, BaseZ, MinY, CellW, CellH,
-        FinalAst, PrelimAst, Cache0, <<>>, <<>>
+        Router, AquifersEnabled, OreVeinsEnabled, Cache0, #grid_acc{}
     ),
-    {DensityAcc, PrelimAcc}.
+    {
+        pack_float_list(AccFinal#grid_acc.density),
+        pack_float_list(AccFinal#grid_acc.prelim),
+        pack_opt_float_list(AquifersEnabled, AccFinal#grid_acc.barrier),
+        pack_opt_float_list(AquifersEnabled, AccFinal#grid_acc.floodedness),
+        pack_opt_float_list(AquifersEnabled, AccFinal#grid_acc.spread),
+        pack_opt_float_list(AquifersEnabled, AccFinal#grid_acc.lava),
+        pack_opt_float_list(OreVeinsEnabled, AccFinal#grid_acc.vein_toggle),
+        pack_opt_float_list(OreVeinsEnabled, AccFinal#grid_acc.vein_ridged),
+        pack_opt_float_list(OreVeinsEnabled, AccFinal#grid_acc.vein_gap)
+    }.
 
--spec eval_cx(
-    non_neg_integer(), pos_integer(), pos_integer(),
-    integer(), integer(), integer(), pos_integer(), pos_integer(),
-    wg_density:ast(), wg_density:ast(), wg_density:eval_cache(),
-    binary(), binary()
-) -> {binary(), binary(), wg_density:eval_cache()}.
-eval_cx(CX, CornerXZ, _CornerY, _BaseX, _BaseZ, _MinY, _CellW, _CellH, _FinalAst, _PrelimAst, Cache, DAcc, PAcc)
+pack_float_list(RevFloats) ->
+    << <<F:64/big-float>> || F <- lists:reverse(RevFloats) >>.
+
+pack_opt_float_list(false, _RevFloats) -> <<>>;
+pack_opt_float_list(true, RevFloats) -> pack_float_list(RevFloats).
+
+eval_cx(CX, CornerXZ, _CornerY, _BaseX, _BaseZ, _MinY, _CellW, _CellH, _Router, _AqEn, _VeinEn, Cache, Acc)
   when CX >= CornerXZ ->
-    {DAcc, PAcc, Cache};
-eval_cx(CX, CornerXZ, CornerY, BaseX, BaseZ, MinY, CellW, CellH, FinalAst, PrelimAst, Cache0, DAcc0, PAcc0) ->
+    {Acc, Cache};
+eval_cx(CX, CornerXZ, CornerY, BaseX, BaseZ, MinY, CellW, CellH, Router, AqEn, VeinEn, Cache0, Acc0) ->
     WorldX = BaseX + CX * CellW,
-    {DAcc1, PAcc1, Cache1} = eval_cz(
+    {Acc1, Cache1} = eval_cz(
         0, CornerXZ, CornerY, WorldX, BaseZ, MinY, CellW, CellH,
-        FinalAst, PrelimAst, Cache0, DAcc0, PAcc0
+        Router, AqEn, VeinEn, Cache0, Acc0
     ),
-    eval_cx(CX + 1, CornerXZ, CornerY, BaseX, BaseZ, MinY, CellW, CellH, FinalAst, PrelimAst, Cache1, DAcc1, PAcc1).
+    eval_cx(CX + 1, CornerXZ, CornerY, BaseX, BaseZ, MinY, CellW, CellH, Router, AqEn, VeinEn, Cache1, Acc1).
 
--spec eval_cz(
-    non_neg_integer(), pos_integer(), pos_integer(),
-    integer(), integer(), integer(), pos_integer(), pos_integer(),
-    wg_density:ast(), wg_density:ast(), wg_density:eval_cache(),
-    binary(), binary()
-) -> {binary(), binary(), wg_density:eval_cache()}.
-eval_cz(CZ, CornerXZ, _CornerY, _WorldX, _BaseZ, _MinY, _CellW, _CellH, _FinalAst, _PrelimAst, Cache, DAcc, PAcc)
+eval_cz(CZ, CornerXZ, _CornerY, _WorldX, _BaseZ, _MinY, _CellW, _CellH, _Router, _AqEn, _VeinEn, Cache, Acc)
   when CZ >= CornerXZ ->
-    {DAcc, PAcc, Cache};
-eval_cz(CZ, CornerXZ, CornerY, WorldX, BaseZ, MinY, CellW, CellH, FinalAst, PrelimAst, Cache0, DAcc0, PAcc0) ->
+    {Acc, Cache};
+eval_cz(
+    CZ, CornerXZ, CornerY, WorldX, BaseZ, MinY, CellW, CellH,
+    #worldgen_records:wg_noise_router{preliminary_surface_level = PrelimAst} = Router,
+    AqEn, VeinEn, Cache0, #grid_acc{prelim = PAcc} = Acc0
+) ->
     WorldZ = BaseZ + CZ * CellW,
     {PrelimVal, Cache1} = wg_density:eval(PrelimAst, WorldX, 0, WorldZ, Cache0),
-    PAcc1 = <<PAcc0/binary, PrelimVal:64/big-float>>,
-    {DAcc1, Cache2} = eval_cy(
-        0, CornerY, WorldX, MinY, WorldZ, CellH, FinalAst, Cache1, DAcc0
+    Acc1 = Acc0#grid_acc{prelim = [PrelimVal | PAcc]},
+    {Acc2, Cache2} = eval_cy(
+        0, CornerY, WorldX, MinY, WorldZ, CellH, Router, AqEn, VeinEn, Cache1, Acc1
     ),
-    eval_cz(CZ + 1, CornerXZ, CornerY, WorldX, BaseZ, MinY, CellW, CellH, FinalAst, PrelimAst, Cache2, DAcc1, PAcc1).
+    eval_cz(CZ + 1, CornerXZ, CornerY, WorldX, BaseZ, MinY, CellW, CellH, Router, AqEn, VeinEn, Cache2, Acc2).
 
--spec eval_cy(
-    non_neg_integer(), pos_integer(),
-    integer(), integer(), integer(), pos_integer(),
-    wg_density:ast(), wg_density:eval_cache(), binary()
-) -> {binary(), wg_density:eval_cache()}.
-eval_cy(CY, CornerY, _WorldX, _MinY, _WorldZ, _CellH, _FinalAst, Cache, DAcc)
+eval_cy(CY, CornerY, _WorldX, _MinY, _WorldZ, _CellH, _Router, _AqEn, _VeinEn, Cache, Acc)
   when CY >= CornerY ->
-    {DAcc, Cache};
-eval_cy(CY, CornerY, WorldX, MinY, WorldZ, CellH, FinalAst, Cache0, DAcc0) ->
+    {Acc, Cache};
+eval_cy(
+    CY, CornerY, WorldX, MinY, WorldZ, CellH,
+    #worldgen_records:wg_noise_router{
+        final_density = FinalAst,
+        barrier = BarrierAst,
+        fluid_level_floodedness = FloodAst,
+        fluid_level_spread = SpreadAst,
+        lava = LavaAst,
+        vein_toggle = VeinToggleAst,
+        vein_ridged = VeinRidgedAst,
+        vein_gap = VeinGapAst
+    } = Router,
+    AqEn, VeinEn, Cache0,
+    #grid_acc{
+        density = DAcc,
+        barrier = BAcc,
+        floodedness = FAcc,
+        spread = SAcc,
+        lava = LAcc,
+        vein_toggle = VTAcc,
+        vein_ridged = VRAcc,
+        vein_gap = VGAcc
+    } = Acc0
+) ->
     WorldY = MinY + CY * CellH,
     {DensityVal, Cache1} = wg_density:eval(FinalAst, WorldX, WorldY, WorldZ, Cache0),
-    DAcc1 = <<DAcc0/binary, DensityVal:64/big-float>>,
-    eval_cy(CY + 1, CornerY, WorldX, MinY, WorldZ, CellH, FinalAst, Cache1, DAcc1).
+    {BAcc1, FAcc1, SAcc1, LAcc1, Cache2} = case AqEn of
+        false ->
+            {BAcc, FAcc, SAcc, LAcc, Cache1};
+        true ->
+            {BVal, C2a} = wg_density:eval(BarrierAst, WorldX, WorldY, WorldZ, Cache1),
+            {FVal, C2b} = wg_density:eval(FloodAst, WorldX, WorldY, WorldZ, C2a),
+            {SVal, C2c} = wg_density:eval(SpreadAst, WorldX, WorldY, WorldZ, C2b),
+            {LVal, C2d} = wg_density:eval(LavaAst, WorldX, WorldY, WorldZ, C2c),
+            {[BVal | BAcc], [FVal | FAcc], [SVal | SAcc], [LVal | LAcc], C2d}
+    end,
+    {VTAcc1, VRAcc1, VGAcc1, Cache3} = case VeinEn of
+        false ->
+            {VTAcc, VRAcc, VGAcc, Cache2};
+        true ->
+            {VTVal, C3a} = wg_density:eval(VeinToggleAst, WorldX, WorldY, WorldZ, Cache2),
+            {VRVal, C3b} = wg_density:eval(VeinRidgedAst, WorldX, WorldY, WorldZ, C3a),
+            {VGVal, C3c} = if
+                WorldY >= -60, WorldY =< 50 ->
+                    wg_density:eval(VeinGapAst, WorldX, WorldY, WorldZ, C3b);
+                true ->
+                    {0.0, C3b}
+            end,
+            {[VTVal | VTAcc], [VRVal | VRAcc], [VGVal | VGAcc], C3c}
+    end,
+    Acc1 = Acc0#grid_acc{
+        density = [DensityVal | DAcc],
+        barrier = BAcc1,
+        floodedness = FAcc1,
+        spread = SAcc1,
+        lava = LAcc1,
+        vein_toggle = VTAcc1,
+        vein_ridged = VRAcc1,
+        vein_gap = VGAcc1
+    },
+    eval_cy(CY + 1, CornerY, WorldX, MinY, WorldZ, CellH, Router, AqEn, VeinEn, Cache3, Acc1).
 
 -spec lerp3(
     float(), float(), float(),

@@ -232,7 +232,11 @@ test_noise_backend_swap_and_validation() ->
     ok = wg_config:init(#{seed => 10, noise_backend => ?MODULE}),
     ?assertEqual(?MODULE, wg_config:noise_backend()),
     SeedCfg = wg_config:seed_config(),
-    Col = wg_pipeline:generate_chunk(SeedCfg, 0, 0),
+    BaselineCfg = SeedCfg#worldgen_records:wg_seed_config{
+        noise_router = undefined,
+        surface_rule = undefined
+    },
+    Col = wg_pipeline:generate_chunk(BaselineCfg, 0, 0),
     %% With custom backend surface at Y = 80, Y = 79 is stone (Sec 4, local Y=15)
     %% and Y = 80 is air (Sec 5, local Y=0).
     Sec4 = chunk:get_chunk_from_chunk_column(Col, 64),
@@ -351,14 +355,21 @@ test_pipeline_real_overworld_end_to_end() ->
     Col = wg_pipeline:generate_chunk(-2, 5),
     ?assertMatch(#chunk_records:chunk_column{x = -2, z = 5, min_y = -64, max_y = 320}, Col),
     ?assertEqual(24, map_size(Col#chunk_records:chunk_column.chunk_sections)),
-    %% Bottom section (-64..-49) has solid stone blocks; top section (304..319) is all air.
+    %% Bottom section (-64..-49) has bedrock at Y=-64 and deepslate below Y=-49;
+    %% top section (304..319) is all air.
     SecBottom = chunk:get_chunk_from_chunk_column(Col, -64),
     SecTop = chunk:get_chunk_from_chunk_column(Col, 304),
     ?assert(SecBottom#chunk_records:chunk_section.non_air_blocks > 0),
+    ?assertEqual(wg_blocks:bedrock(), chunk:get_block_at_index(SecBottom, 0, 0, 0)),
     ?assertEqual(0, SecTop#chunk_records:chunk_section.non_air_blocks),
+    ?assertEqual(5, map_size(Col#chunk_records:chunk_column.heightmaps)),
     Packet = chunk:chunk_column_to_level_chunk_record(Col),
     ?assertMatch(#chunk_records:'minecraft:level_chunk_with_light'{chunk_x = -2, chunk_z = 5}, Packet),
-    ?assert(is_binary(Packet#chunk_records:'minecraft:level_chunk_with_light'.data)).
+    ?assertEqual(3, length(Packet#chunk_records:'minecraft:level_chunk_with_light'.heightmaps)),
+    ?assert(is_binary(Packet#chunk_records:'minecraft:level_chunk_with_light'.data)),
+    PacketTuple = chunk:chunk_column_to_level_chunk_tuple(Col),
+    WireBin = encode:encode_message(PacketTuple, 'minecraft:level_chunk_with_light', 5),
+    ?assert(is_binary(WireBin) andalso byte_size(WireBin) > 0).
 
 test_chunk_manager_pipeline_integration() ->
     ok = wg_config:init(#{seed => 123, max_workers => 2}),

@@ -10,6 +10,7 @@
     init/0,
     init/1,
     is_initialized/0,
+    ensure_initialized/0,
     get/0,
     seed/0,
     max_workers/0,
@@ -101,7 +102,7 @@ init(Opts) when is_map(Opts) ->
         OverworldPath = resolve_overworld_path(Opts),
         NoiseDir = resolve_noise_dir(Opts),
         DensityDir = resolve_density_dir(Opts),
-        {OverworldRaw, NoiseRouterJson} = load_overworld_settings_or_throw(OverworldPath),
+        {OverworldRaw, NoiseRouterJson, SurfaceRuleJson} = load_overworld_settings_or_throw(OverworldPath),
         Overworld = validate_overworld_settings(OverworldRaw),
         NoiseParams = load_noise_params_or_throw(NoiseDir),
         DensityRegistry = load_density_registry_or_throw(DensityDir),
@@ -112,12 +113,18 @@ init(Opts) when is_map(Opts) ->
            #{}
    end,
         ok = wg_blocks:init(BlockOpts),
-        #{legacy_random_source := LegacyRandom} = Overworld,
-        NoiseRouter = build_noise_router_or_throw(
+        BiomeOpts = extract_biome_opts(Opts),
+        ok = init_biome_source_or_throw(BiomeOpts),
+        ok = init_phase5_6_registries_or_throw(Opts),
+        #{legacy_random_source := LegacyRandom, min_y := MinY, height := Height} = Overworld,
+        {NoiseRouter, PosFactory, Noises} = build_noise_router_or_throw(
             Seed, LegacyRandom, NoiseParams, DensityRegistry, NoiseRouterJson
         ),
+        SurfaceRule = compile_surface_rule_or_throw(
+            SurfaceRuleJson, Noises, PosFactory, MinY, Height
+        ),
         OverworldSeedConfig = build_seed_config(
-            overworld, Seed, Overworld, NoiseParams, NoiseRouter
+            overworld, Seed, Overworld, NoiseParams, NoiseRouter, SurfaceRule
         ),
         Config = #{
             seed => Seed,
@@ -143,6 +150,14 @@ init(Opts) when is_map(Opts) ->
 -spec is_initialized() -> boolean().
 is_initialized() ->
     persistent_term:get(?PT_KEY, undefined) =/= undefined.
+
+-doc "Ensure worldgen config is initialized, calling `init/0` if needed.".
+-spec ensure_initialized() -> ok.
+ensure_initialized() ->
+    case is_initialized() of
+        true -> ok;
+        false -> ok = init()
+    end.
 
 -doc "Return the full worldgen configuration map.".
 -spec get() -> config_map().
@@ -299,8 +314,10 @@ resolve_density_dir(Opts) ->
 
 load_overworld_settings_or_throw(Path) ->
     case load_overworld_settings(Path) of
-        {ok, Overworld, NoiseRouterJson} -> {Overworld, NoiseRouterJson};
-        {error, Reason} -> throw({invalid_config, Reason})
+        {ok, Overworld, NoiseRouterJson, SurfaceRuleJson} ->
+            {Overworld, NoiseRouterJson, SurfaceRuleJson};
+        {error, Reason} ->
+            throw({invalid_config, Reason})
     end.
 
 load_density_registry_or_throw(DensityDir) ->
@@ -311,9 +328,56 @@ load_density_registry_or_throw(DensityDir) ->
             throw({invalid_config, Reason})
     end.
 
+extract_biome_opts(Opts) ->
+    B0 = case Opts of
+        #{biome_dir := BD} -> #{biome_dir => BD};
+        #{} -> #{}
+    end,
+    B1 = case Opts of
+        #{biome_params_path := BP} -> B0#{biome_params_path => BP};
+        #{} -> B0
+    end,
+    case Opts of
+        #{biome_tags_dir := BT} -> B1#{biome_tags_dir => BT};
+        #{} -> B1
+    end.
+
+init_biome_source_or_throw(BiomeOpts) ->
+    case wg_biome_source:init(BiomeOpts) of
+        ok -> ok;
+        {error, Reason} -> throw({invalid_config, Reason})
+    end.
+
+init_phase5_6_registries_or_throw(Opts) ->
+    case wg_carvers:init(Opts) of
+        ok -> ok;
+        {error, CReason} -> throw({invalid_config, CReason})
+    end,
+    case wg_features:init(Opts) of
+        ok -> ok;
+        {error, FReason} -> throw({invalid_config, FReason})
+    end,
+    case wg_structures:init(Opts) of
+        ok -> ok;
+        {error, SReason} -> throw({invalid_config, SReason})
+    end.
+
 build_noise_router_or_throw(Seed, LegacyRandom, NoiseParams, DensityRegistry, NoiseRouterJson) ->
     try
-        wg_noise_router:build(Seed, LegacyRandom, NoiseParams, DensityRegistry, NoiseRouterJson)
+        wg_noise_router:build_with_env(Seed, LegacyRandom, NoiseParams, DensityRegistry, NoiseRouterJson)
+    catch
+        error:Reason ->
+            throw({invalid_config, Reason})
+    end.
+
+compile_surface_rule_or_throw(SurfaceRuleJson, Noises, PosFactory, MinY, Height) ->
+    try
+        wg_surface:compile(SurfaceRuleJson, #{
+            noises => Noises,
+            pos_factory => PosFactory,
+            min_y => MinY,
+            height => Height
+        })
     catch
         error:Reason ->
             throw({invalid_config, Reason})
@@ -343,6 +407,7 @@ extract_overworld_settings(#{
         <<"size_vertical">> := SizeV
     },
     <<"noise_router">> := NoiseRouterJson,
+    <<"surface_rule">> := SurfaceRuleJson,
     <<"sea_level">> := SeaLevel,
     <<"aquifers_enabled">> := AquifersEnabled,
     <<"ore_veins_enabled">> := OreVeinsEnabled,
@@ -352,7 +417,7 @@ extract_overworld_settings(#{
     <<"default_fluid">> := #{<<"Name">> := DefaultFluidName} = DefaultFluidMap
 })
   when is_integer(MinY), is_integer(Height), is_integer(SizeH), is_integer(SizeV),
-       is_map(NoiseRouterJson),
+       is_map(NoiseRouterJson), is_map(SurfaceRuleJson),
        is_integer(SeaLevel),
        is_boolean(AquifersEnabled), is_boolean(OreVeinsEnabled),
        is_boolean(LegacyRandom), is_boolean(DisableMobGen),
@@ -386,7 +451,7 @@ extract_overworld_settings(#{
         default_block => binary:copy(DefaultBlockName),
         default_fluid => binary:copy(DefaultFluidName),
         default_fluid_properties => FluidProps
-    }, NoiseRouterJson};
+    }, NoiseRouterJson, SurfaceRuleJson};
 extract_overworld_settings(Json) ->
     {error, {invalid_overworld_json, Json}}.
 
@@ -531,7 +596,7 @@ build_seed_config(Dimension, Seed, #{
     default_block := DefaultBlockName,
     default_fluid := DefaultFluidName,
     default_fluid_properties := DefaultFluidProps
-}, NoiseParams, NoiseRouter) ->
+}, NoiseParams, NoiseRouter, SurfaceRule) ->
     DefaultBlockId = resolve_block_or_throw(DefaultBlockName, #{}),
     DefaultFluidId = resolve_block_or_throw(DefaultFluidName, DefaultFluidProps),
     #worldgen_records:wg_seed_config{
@@ -554,7 +619,8 @@ build_seed_config(Dimension, Seed, #{
         default_fluid_name = DefaultFluidName,
         default_fluid_properties = DefaultFluidProps,
         noise_params = NoiseParams,
-        noise_router = NoiseRouter
+        noise_router = NoiseRouter,
+        surface_rule = SurfaceRule
     }.
 
 resolve_block_or_throw(Name, Props) ->

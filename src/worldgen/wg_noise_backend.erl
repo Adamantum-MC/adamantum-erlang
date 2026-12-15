@@ -124,13 +124,13 @@ validate_output(
         {preliminary_surface_size,
             is_binary(PrelimSurface) andalso byte_size(PrelimSurface) =:= ExpectedSurfaceBytes},
         {aquifer_binaries,
-            is_binary(Barrier) andalso
-            is_binary(Floodedness) andalso
-            is_binary(Spread) andalso
-            is_binary(Lava) andalso
-            is_binary(VeinToggle) andalso
-            is_binary(VeinRidged) andalso
-            is_binary(VeinGap)}
+            lists:all(
+                fun(B) ->
+                    is_binary(B) andalso
+                    (byte_size(B) =:= 0 orelse byte_size(B) =:= ExpectedDensityBytes)
+                end,
+                [Barrier, Floodedness, Spread, Lava, VeinToggle, VeinRidged, VeinGap]
+            )}
     ],
     case [Name || {Name, false} <- Checks] of
         [] -> ok;

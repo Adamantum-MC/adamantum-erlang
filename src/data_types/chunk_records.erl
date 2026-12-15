@@ -34,7 +34,10 @@
     z :: integer(),
     min_y :: integer(),
     max_y :: integer(),
-    chunk_sections :: #{integer() => #chunk_section{}}
+    chunk_sections :: #{integer() => #chunk_section{}},
+    heightmaps = #{} :: #{atom() => [integer()]},
+    block_entities = [] :: list(),
+    light = undefined :: undefined | #packet_records:light_data{}
 }.
 
 -record #'minecraft:level_chunk_with_light'{

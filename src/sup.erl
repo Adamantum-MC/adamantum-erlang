@@ -40,6 +40,9 @@ init([]) ->
         {wg_scheduler,
             {wg_scheduler, start_link, []},
             permanent, 5000, worker, [wg_scheduler]},
+        {wg_stage_manager,
+            {wg_stage_manager, start_link, []},
+            permanent, 5000, worker, [wg_stage_manager]},
         {listen,
             {listen, start_link, [listen, {25565}]},
             permanent, brutal_kill, worker, [listen]}
