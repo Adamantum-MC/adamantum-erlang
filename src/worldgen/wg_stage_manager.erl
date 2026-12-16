@@ -83,47 +83,37 @@ Drives `#proto_chunk{}` instances through all 12 `wg_pipeline` stages via
     lease_counts = #{} :: #{single | region_3x3 => non_neg_integer()}
 }.
 
-%%====================================================================
 %% Public API
-%%====================================================================
 
--doc "Start the default `wg_stage_manager` process.".
 -spec start_link() -> {ok, pid()} | ignore | {error, term()}.
 start_link() ->
     start_link(#{}).
 
--doc "Start `wg_stage_manager` with optional `#{seed_config, max_cache, max_active_reqs}`.".
 -spec start_link(map()) -> {ok, pid()} | ignore | {error, term()}.
 start_link(Opts) when is_map(Opts) ->
     gen_server:start_link({local, ?SERVER}, ?MODULE, [Opts], []).
 
--doc "Stop the default `wg_stage_manager`.".
 -spec stop() -> ok.
 stop() ->
     stop(?SERVER).
 
--doc "Stop a `wg_stage_manager` server.".
 -spec stop(gen_server:server_ref()) -> ok.
 stop(ServerRef) ->
     gen_server:stop(ServerRef).
 
--doc "Synchronously drive `{ChunkX, ChunkZ}` to `full` and return `{ok, #chunk_column{}}`.".
 -spec generate_chunk(integer(), integer()) -> {ok, #chunk_records:chunk_column{}} | {error, term()}.
 generate_chunk(ChunkX, ChunkZ) ->
     generate_chunk(?SERVER, ChunkX, ChunkZ).
 
--doc "Synchronously drive `{ChunkX, ChunkZ}` to `full` on `ServerRef`.".
 -spec generate_chunk(gen_server:server_ref(), integer(), integer()) ->
     {ok, #chunk_records:chunk_column{}} | {error, term()}.
 generate_chunk(ServerRef, ChunkX, ChunkZ) when is_integer(ChunkX), is_integer(ChunkZ) ->
     gen_server:call(ServerRef, {generate_chunk, {ChunkX, ChunkZ}}, 120000).
 
--doc "Asynchronously request `{ChunkX, ChunkZ}` at `full`, sending `{wg_stage_done, ReqRef, #chunk_column{}}` to `ReplyTo`.".
 -spec request_chunk(coords(), pid()) -> {ok, reference()}.
 request_chunk(Coords, ReplyTo) ->
     request_chunk(?SERVER, Coords, ReplyTo).
 
--doc "Asynchronously request `Coords` at `full` on `ServerRef`.".
 -spec request_chunk(gen_server:server_ref(), coords(), pid()) -> {ok, reference()}.
 request_chunk(ServerRef, {CX, CZ} = Coords, ReplyTo)
   when is_integer(CX), is_integer(CZ), is_pid(ReplyTo) ->
@@ -131,13 +121,11 @@ request_chunk(ServerRef, {CX, CZ} = Coords, ReplyTo)
     gen_server:cast(ServerRef, {request_chunk, ReqRef, Coords, ReplyTo}),
     {ok, ReqRef}.
 
--doc "Synchronously drive `Coords` to `TargetStage` and return `{ok, #proto_chunk{}}`.".
 -spec ensure_stage(coords(), worldgen_records:wg_stage(), timeout()) ->
     {ok, #worldgen_records:proto_chunk{}} | {error, term()}.
 ensure_stage(Coords, TargetStage, Timeout) ->
     ensure_stage(?SERVER, Coords, TargetStage, Timeout).
 
--doc "Synchronously drive `Coords` to `TargetStage` on `ServerRef`.".
 -spec ensure_stage(gen_server:server_ref(), coords(), worldgen_records:wg_stage(), timeout()) ->
     {ok, #worldgen_records:proto_chunk{}} | {error, term()}.
 ensure_stage(ServerRef, {CX, CZ} = Coords, TargetStage, Timeout)
@@ -145,30 +133,24 @@ ensure_stage(ServerRef, {CX, CZ} = Coords, TargetStage, Timeout)
     _ = wg_pipeline:stage_index(TargetStage),
     gen_server:call(ServerRef, {ensure_stage, Coords, TargetStage}, Timeout).
 
--doc "Return cached `#proto_chunk{}` for `Coords` if present.".
 -spec get_proto_chunk(integer(), integer()) -> {ok, #worldgen_records:proto_chunk{}} | {error, not_found}.
 get_proto_chunk(ChunkX, ChunkZ) ->
     get_proto_chunk(?SERVER, ChunkX, ChunkZ).
 
--doc "Return cached `#proto_chunk{}` for `{ChunkX, ChunkZ}` on `ServerRef`.".
 -spec get_proto_chunk(gen_server:server_ref(), integer(), integer()) ->
     {ok, #worldgen_records:proto_chunk{}} | {error, not_found}.
 get_proto_chunk(ServerRef, ChunkX, ChunkZ) when is_integer(ChunkX), is_integer(ChunkZ) ->
     gen_server:call(ServerRef, {get_proto_chunk, {ChunkX, ChunkZ}}, 30000).
 
--doc "Return orchestration stats from `wg_stage_manager`.".
 -spec stats() -> map().
 stats() ->
     stats(?SERVER).
 
--doc "Return orchestration stats from `ServerRef`.".
 -spec stats(gen_server:server_ref()) -> map().
 stats(ServerRef) ->
     gen_server:call(ServerRef, stats, 30000).
 
-%%====================================================================
 %% gen_server Callbacks
-%%====================================================================
 
 init([Opts]) ->
     SeedConfig = maps:get(seed_config, Opts, undefined),
@@ -324,9 +306,7 @@ terminate(_Reason, State) ->
 code_change(_OldVsn, State, _Extra) ->
     {ok, State}.
 
-%%====================================================================
 %% Orchestration Engine
-%%====================================================================
 
 ensure_seed_config(#state{seed_config = undefined} = State) ->
     wg_config:ensure_initialized(),

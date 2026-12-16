@@ -50,16 +50,12 @@ back into `#proto_chunk.sections` on `to_proto_chunk/1` or `to_proto_chunks/1`.
 
 -type region() :: #wg_region{}.
 
-%%====================================================================
 %% Public API
-%%====================================================================
 
--doc "Create a 1x1 `region()` wrapping a single `#proto_chunk{}`.".
 -spec from_proto_chunk(#worldgen_records:proto_chunk{}) -> region().
 from_proto_chunk(#worldgen_records:proto_chunk{x = CX, z = CZ} = Proto) ->
     from_proto_chunks({CX, CZ}, #{{CX, CZ} => Proto}).
 
--doc "Create a `region()` centered at `CenterCoords` from a map of `#proto_chunk{}`s.".
 -spec from_proto_chunks({integer(), integer()}, #{{integer(), integer()} => #worldgen_records:proto_chunk{}}) ->
     region().
 from_proto_chunks({_CenterX, _CenterZ} = Center, ProtoMap) when is_map(ProtoMap) ->
@@ -97,27 +93,22 @@ from_proto_chunks({_CenterX, _CenterZ} = Center, ProtoMap) when is_map(ProtoMap)
         chunks = Chunks
     }.
 
--doc "Return the `{ChunkX, ChunkZ}` center coordinates of `Region`.".
 -spec center_coords(region()) -> {integer(), integer()}.
 center_coords(#wg_region{center = Center}) ->
     Center.
 
--doc "Return the minimum world Y of `Region`.".
 -spec min_y(region()) -> integer().
 min_y(#wg_region{min_y = MinY}) ->
     MinY.
 
--doc "Return the exclusive maximum world Y of `Region`.".
 -spec max_y(region()) -> integer().
 max_y(#wg_region{max_y = MaxY}) ->
     MaxY.
 
--doc "Return `true` when world block coordinates `{WX, WY, WZ}` fall inside `Region`.".
 -spec in_bounds(region(), integer(), integer(), integer()) -> boolean().
 in_bounds(#wg_region{min_y = MinY, max_y = MaxY, chunks = Chunks}, WX, WY, WZ) ->
     WY >= MinY andalso WY < MaxY andalso maps:is_key({WX bsr 4, WZ bsr 4}, Chunks).
 
--doc "Read block state ID at `{WX, WY, WZ}`, returning air when out of bounds.".
 -spec get_block(region(), integer(), integer(), integer()) -> non_neg_integer().
 get_block(#wg_region{min_y = MinY, max_y = MaxY, air_id = Air}, _WX, WY, _WZ)
   when WY < MinY; WY >= MaxY ->
@@ -143,7 +134,6 @@ get_block(#wg_region{air_id = Air, chunks = Chunks}, WX, WY, WZ) ->
             end
     end.
 
--doc "Write `BlockId` at `{WX, WY, WZ}`; ignores out-of-bounds or no-op writes.".
 -spec set_block(region(), integer(), integer(), integer(), non_neg_integer()) -> region().
 set_block(#wg_region{min_y = MinY, max_y = MaxY} = Reg, _WX, WY, _WZ, _BlockId)
   when WY < MinY; WY >= MaxY ->
@@ -196,7 +186,6 @@ set_block(#wg_region{air_id = Air, chunks = Chunks} = Reg, WX, WY, WZ, BlockId) 
             end
     end.
 
--doc "Look up biome ID at `{WX, WY, WZ}`, returning 0 if the chunk is outside `Region`.".
 -spec get_biome(region(), integer(), integer(), integer()) -> non_neg_integer().
 get_biome(#wg_region{min_y = MinY, max_y = MaxY, chunks = Chunks}, WX, WY, WZ) ->
     ClampedY = max(MinY, min(MaxY - 1, WY)),
@@ -208,11 +197,6 @@ get_biome(#wg_region{min_y = MinY, max_y = MaxY, chunks = Chunks}, WX, WY, WZ) -
             wg_biome_source:get_biome_at_block(BiomeLookup, WX band 15, ClampedY, WZ band 15)
     end.
 
--doc """
-Compute vanilla heightmap Y (first open block *above* the matching block,
-matching Minecraft `ChunkAccess.getHeight(HeightmapType, X, Z)`) at `{WX, WZ}`.
-Returns `MinY` when the column has no matching block.
-""".
 -spec get_height(region(), atom(), integer(), integer()) -> integer().
 get_height(#wg_region{min_y = MinY, max_y = MaxY, min_sec = MinSec, max_sec = MaxSec, air_id = Air, chunks = Chunks}, Type, WX, WZ) ->
     Key = {WX bsr 4, WZ bsr 4},
@@ -229,20 +213,16 @@ get_height(#wg_region{min_y = MinY, max_y = MaxY, min_sec = MinSec, max_sec = Ma
             end
     end.
 
--doc "Flush the center chunk back into a `#proto_chunk{}`.".
 -spec to_proto_chunk(region()) -> #worldgen_records:proto_chunk{}.
 to_proto_chunk(#wg_region{center = Center, chunks = Chunks}) ->
     Buf = maps:get(Center, Chunks),
     flush_chunk_buf(Buf).
 
--doc "Flush all chunks in `Region` back into `#{{CX, CZ} => #proto_chunk{}}`.".
 -spec to_proto_chunks(region()) -> #{{integer(), integer()} => #worldgen_records:proto_chunk{}}.
 to_proto_chunks(#wg_region{chunks = Chunks}) ->
     maps:map(fun(_Key, Buf) -> flush_chunk_buf(Buf) end, Chunks).
 
-%%====================================================================
 %% Internal Helpers
-%%====================================================================
 
 flush_chunk_buf(#chunk_buf{dirty = false, proto = Proto}) ->
     Proto;

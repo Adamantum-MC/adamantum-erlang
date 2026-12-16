@@ -21,13 +21,6 @@ when `noise_router =:= undefined`.
     sample_grid_value/5
 ]).
 
--doc """
-Evaluate chunk density grid and aquifer/ore-vein inputs in pure Erlang.
-
-Retains the flat sea-level baseline (`SeaLevel - WorldY`) when
-`#wg_seed_config.noise_router =:= undefined`; otherwise evaluates the
-compiled `#wg_noise_router{}` with a chunk-local shared `wg_density` cache.
-""".
 -spec evaluate_chunk(#worldgen_records:wg_seed_config{}, integer(), integer()) ->
     {#worldgen_records:wg_density_grid{}, #worldgen_records:wg_aquifer_inputs{}}.
 evaluate_chunk(
@@ -104,7 +97,6 @@ evaluate_chunk(
     },
     {Grid, AquiferInputs}.
 
--doc "Compute the linear float index into a corner grid binary for a cell corner.".
 -spec corner_index(#worldgen_records:wg_density_grid{}, non_neg_integer(), non_neg_integer(), non_neg_integer()) ->
     non_neg_integer().
 corner_index(
@@ -117,13 +109,11 @@ corner_index(
        CornerZ >= 0, CornerZ < CornerXZ ->
     (CornerX * CornerXZ + CornerZ) * CornerY + CornerYIdx.
 
--doc "Read a corner density float from `#wg_density_grid.final_density`.".
 -spec get_corner_density(#worldgen_records:wg_density_grid{}, non_neg_integer(), non_neg_integer(), non_neg_integer()) ->
     float().
 get_corner_density(#worldgen_records:wg_density_grid{final_density = Bin} = Grid, CornerX, CornerYIdx, CornerZ) ->
     get_grid_corner(Bin, Grid, CornerX, CornerYIdx, CornerZ).
 
--doc "Read a corner float from any canonical corner grid binary (`5x5x49` layout).".
 -spec get_grid_corner(binary(), #worldgen_records:wg_density_grid{}, non_neg_integer(), non_neg_integer(), non_neg_integer()) ->
     float().
 get_grid_corner(Bin, Grid, CornerX, CornerYIdx, CornerZ) ->
@@ -131,7 +121,6 @@ get_grid_corner(Bin, Grid, CornerX, CornerYIdx, CornerZ) ->
     <<_:ByteOffset/binary, Val:64/big-float, _/binary>> = Bin,
     Val.
 
--doc "Read a column corner value from `#wg_density_grid.preliminary_surface_level`.".
 -spec get_preliminary_surface(#worldgen_records:wg_density_grid{}, non_neg_integer(), non_neg_integer()) ->
     float().
 get_preliminary_surface(
@@ -143,19 +132,10 @@ get_preliminary_surface(
     <<_:ByteOffset/binary, Val:64/big-float, _/binary>> = Bin,
     Val.
 
--doc """
-Sample trilinearly interpolated density for a block inside the chunk.
-
-`LocalX` and `LocalZ` are in `0..15`; `WorldY` is in `MinY..(MinY + Height - 1)`.
-""".
 -spec sample_block_density(#worldgen_records:wg_density_grid{}, 0..15, integer(), 0..15) -> float().
 sample_block_density(#worldgen_records:wg_density_grid{final_density = Bin} = Grid, LocalX, WorldY, LocalZ) ->
     sample_grid_value(Bin, Grid, LocalX, WorldY, LocalZ).
 
--doc """
-Sample a trilinearly interpolated float from any canonical corner grid binary
-(`final_density`, `barrier`, `vein_toggle`, etc.) for a block inside the chunk.
-""".
 -spec sample_grid_value(binary(), #worldgen_records:wg_density_grid{}, 0..15, integer(), 0..15) -> float().
 sample_grid_value(
     Bin,
@@ -198,9 +178,7 @@ sample_grid_value(
 
     lerp3(FX, FY, FZ, D000, D100, D010, D110, D001, D101, D011, D111).
 
-%%====================================================================
 %% Internal Helpers
-%%====================================================================
 
 -spec pack_baseline_density(pos_integer(), pos_integer(), integer(), pos_integer(), float()) -> binary().
 pack_baseline_density(CornerXZ, CornerY, MinY, CellH, SeaLevelFloat) ->

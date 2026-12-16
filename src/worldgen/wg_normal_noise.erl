@@ -25,7 +25,6 @@ frequency scaling `1.0181268882175227` and span-normalized
 
 -type normal_noise() :: #normal_noise{}.
 
--doc "Instantiate a modern `NormalNoise` from an RNG and `#wg_noise_params{}`.".
 -spec new(wg_random:rng(), #worldgen_records:wg_noise_params{}) ->
     {normal_noise(), wg_random:rng()}.
 new(Rng0, #worldgen_records:wg_noise_params{first_octave = FirstOctave, amplitudes = Amplitudes}) ->
@@ -34,7 +33,6 @@ new(Rng0, #worldgen_records:wg_noise_params{first_octave = FirstOctave, amplitud
     ValueFactor = compute_value_factor(Amplitudes),
     {#normal_noise{value_factor = ValueFactor, first = First, second = Second}, Rng2}.
 
--doc "Instantiate a legacy `NormalNoise` (used when `legacy_random_source` is enabled).".
 -spec new_legacy(wg_random:rng(), #worldgen_records:wg_noise_params{}) ->
     {normal_noise(), wg_random:rng()}.
 new_legacy(Rng0, #worldgen_records:wg_noise_params{first_octave = FirstOctave, amplitudes = Amplitudes}) ->
@@ -43,21 +41,17 @@ new_legacy(Rng0, #worldgen_records:wg_noise_params{first_octave = FirstOctave, a
     ValueFactor = compute_value_factor(Amplitudes),
     {#normal_noise{value_factor = ValueFactor, first = First, second = Second}, Rng2}.
 
--doc "Sample `NormalNoise` at `{X, Y, Z}`.".
 -spec sample(normal_noise(), float(), float(), float()) -> float().
 sample(#normal_noise{value_factor = VF, first = First, second = Second}, X, Y, Z) ->
     V1 = wg_perlin:sample(First, X, Y, Z),
     V2 = wg_perlin:sample(Second, X * ?INPUT_FACTOR, Y * ?INPUT_FACTOR, Z * ?INPUT_FACTOR),
     (V1 + V2) * VF.
 
--doc "Convert a `normal_noise()` native record into a plain Erlang tuple for NIF compilation.".
 -spec to_nif_term(normal_noise()) -> {float(), list(), list()}.
 to_nif_term(#normal_noise{value_factor = VF, first = First, second = Second}) ->
     {VF, wg_perlin:to_nif_term(First), wg_perlin:to_nif_term(Second)}.
 
-%%====================================================================
 %% Internal Helpers
-%%====================================================================
 
 -spec compute_value_factor([float()]) -> float().
 compute_value_factor(Amplitudes) ->

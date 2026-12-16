@@ -78,19 +78,12 @@ and indexes them in a 7D quantized integer R-tree with warm-start caching.
 
 -type biome_meta() :: {float(), none | frozen, float()}.
 
-%%====================================================================
 %% Lifecycle & Registry Lookups
-%%====================================================================
 
--doc "Initialize biome registry and Overworld climate R-tree using default paths.".
 -spec init() -> ok | {error, term()}.
 init() ->
     init(#{}).
 
--doc """
-Initialize biome registry and Overworld climate R-tree with optional overrides:
-`#{biome_dir => Dir, biome_params_path => Path}`.
-""".
 -spec init(map()) -> ok | {error, term()}.
 init(Opts) when is_map(Opts) ->
     BiomeDir = resolve_dir(biome_dir, ?DEFAULT_BIOME_DIR, Opts),
@@ -130,12 +123,10 @@ init(Opts) when is_map(Opts) ->
             end
     end.
 
--doc "Check whether `wg_biome_source` has been initialized.".
 -spec is_initialized() -> boolean().
 is_initialized() ->
     persistent_term:get(?PT_KEY, undefined) =/= undefined.
 
--doc "Ensure `wg_biome_source` is initialized, initializing with defaults if needed.".
 -spec ensure_initialized() -> ok.
 ensure_initialized() ->
     case is_initialized() of
@@ -143,7 +134,6 @@ ensure_initialized() ->
         false -> ok = init()
     end.
 
--doc "Resolve a biome identifier binary (e.g. `<<\"minecraft:plains\">>`) or atom to its 0-based registry ID.".
 -spec biome_id(binary() | atom()) -> non_neg_integer().
 biome_id(Name) when is_atom(Name) ->
     biome_id(atom_to_binary(Name, utf8));
@@ -154,7 +144,6 @@ biome_id(Name) when is_binary(Name) ->
         error -> error({unknown_biome, Name})
     end.
 
--doc "Return the biome identifier binary for a 0-based biome registry ID.".
 -spec biome_name(non_neg_integer()) -> binary().
 biome_name(Id) when is_integer(Id), Id >= 0 ->
     #{id_to_name := IdToName} = get_table(),
@@ -163,13 +152,11 @@ biome_name(Id) when is_integer(Id), Id >= 0 ->
         true -> error({unknown_biome_id, Id})
     end.
 
--doc "Return total number of registered biomes.".
 -spec biome_count() -> non_neg_integer().
 biome_count() ->
     #{id_to_name := IdToName} = get_table(),
     tuple_size(IdToName).
 
--doc "Return `{BaseTemperature, TempModifier, Downfall}` for a biome ID.".
 -spec biome_temperature(non_neg_integer()) -> biome_meta().
 biome_temperature(Id) when is_integer(Id), Id >= 0 ->
     #{biome_temps := Temps} = get_table(),
@@ -178,7 +165,6 @@ biome_temperature(Id) when is_integer(Id), Id >= 0 ->
         true -> error({unknown_biome_id, Id})
     end.
 
--doc "Return configured carver identifier binaries for `BiomeId`.".
 -spec biome_carvers(non_neg_integer()) -> [binary()].
 biome_carvers(Id) when is_integer(Id), Id >= 0 ->
     #{biome_carvers := Carvers} = get_table(),
@@ -187,7 +173,6 @@ biome_carvers(Id) when is_integer(Id), Id >= 0 ->
         true -> error({unknown_biome_id, Id})
     end.
 
--doc "Return the 11-step tuple of placed feature lists for `BiomeId`.".
 -spec biome_features(non_neg_integer()) -> tuple().
 biome_features(Id) when is_integer(Id), Id >= 0 ->
     #{biome_features := Features} = get_table(),
@@ -196,12 +181,10 @@ biome_features(Id) when is_integer(Id), Id >= 0 ->
         true -> error({unknown_biome_id, Id})
     end.
 
--doc "Return the placed feature list for `BiomeId` at decoration `Step` (`0..10`).".
 -spec biome_features(non_neg_integer(), 0..10) -> [binary()].
 biome_features(Id, Step) when is_integer(Id), Id >= 0, is_integer(Step), Step >= 0, Step =< 10 ->
     element(Step + 1, biome_features(Id)).
 
--doc "Return `true` when `BiomeId` has precipitation enabled.".
 -spec biome_has_precipitation(non_neg_integer()) -> boolean().
 biome_has_precipitation(Id) when is_integer(Id), Id >= 0 ->
     #{biome_precip := Precip} = get_table(),
@@ -210,7 +193,6 @@ biome_has_precipitation(Id) when is_integer(Id), Id >= 0 ->
         true -> error({unknown_biome_id, Id})
     end.
 
--doc "Return creature spawner entries for `BiomeId`.".
 -spec biome_creature_spawners(non_neg_integer()) -> [map()].
 biome_creature_spawners(Id) when is_integer(Id), Id >= 0 ->
     #{biome_spawners := Spawners} = get_table(),
@@ -219,7 +201,6 @@ biome_creature_spawners(Id) when is_integer(Id), Id >= 0 ->
         true -> error({unknown_biome_id, Id})
     end.
 
--doc "Return `true` if `BiomeId` matches biome tag or biome name `TagOrName`.".
 -spec biome_in_tag(non_neg_integer(), binary() | [binary()]) -> boolean().
 biome_in_tag(BiomeId, List) when is_list(List) ->
     lists:any(fun(Item) -> biome_in_tag(BiomeId, Item) end, List);
@@ -241,7 +222,6 @@ biome_in_tag(BiomeId, NameBin) when is_binary(NameBin) ->
             end
     end.
 
--doc "Return the `#{BiomeId => true}` set for biome tag `TagName`.".
 -spec biomes_in_tag(binary()) -> #{non_neg_integer() => true}.
 biomes_in_tag(<<"#", TagName/binary>>) ->
     biomes_in_tag(TagName);
@@ -249,7 +229,6 @@ biomes_in_tag(TagName) when is_binary(TagName) ->
     #{biome_tags := Tags} = get_table(),
     maps:get(TagName, Tags, #{}).
 
--doc "Return `true` when the biome temperature at `{WorldX, WorldY, WorldZ}` is cold enough to snow (`< 0.15`).".
 -spec cold_enough_to_snow(non_neg_integer(), integer(), integer(), integer()) -> boolean().
 cold_enough_to_snow(BiomeId, _WorldX, WorldY, _WorldZ) ->
     {BaseTemp, _Mod, _Downfall} = biome_temperature(BiomeId),
@@ -259,16 +238,12 @@ cold_enough_to_snow(BiomeId, _WorldX, WorldY, _WorldZ) ->
     end,
     AdjTemp < 0.15.
 
--doc "Quantize a floating-point climate value to integer units (`trunc(F * 10000.0)`).".
 -spec quantize(number()) -> integer().
 quantize(F) when is_number(F) ->
     trunc(float(F) * 10000.0).
 
-%%====================================================================
 %% 7D R-Tree Climate Sampling
-%%====================================================================
 
--doc "Sample the nearest Overworld biome ID for a `wg_noise_router:climate_sample()` map.".
 -spec sample_biome_id(wg_noise_router:climate_sample(), term()) -> non_neg_integer().
 sample_biome_id(#{
     temperature := T,
@@ -280,7 +255,6 @@ sample_biome_id(#{
 }, _Unused) ->
     sample_biome_id(T, H, C, E, D, W, overworld).
 
--doc "Sample the nearest Overworld biome ID for 6 climate channel floats.".
 -spec sample_biome_id(float(), float(), float(), float(), float(), float(), atom()) -> non_neg_integer().
 sample_biome_id(T, H, C, E, D, W, overworld) ->
     {BiomeId, _Leaf} = sample_biome_id_cached(T, H, C, E, D, W, overworld, undefined),
@@ -288,13 +262,6 @@ sample_biome_id(T, H, C, E, D, W, overworld) ->
 sample_biome_id(_T, _H, _C, _E, _D, _W, Dim) ->
     error({unsupported_biome_dimension, Dim}).
 
--doc """
-Sample the nearest Overworld biome ID with warm-start leaf caching.
-
-Tests `LastLeaf` first; if the quantized climate point lies inside `LastLeaf`
-(`Dist == 0`), returns `{BiomeId, LastLeaf}` immediately without traversing the
-R-tree.
-""".
 -spec sample_biome_id_cached(
     float(), float(), float(), float(), float(), float(),
     atom(), undefined | rtree_leaf()
@@ -324,7 +291,6 @@ sample_biome_id_cached(T, H, C, E, D, W, overworld, LastLeaf) ->
 sample_biome_id_cached(_T, _H, _C, _E, _D, _W, Dim, _LastLeaf) ->
     error({unsupported_biome_dimension, Dim}).
 
--doc "Sample the Overworld biome ID at world block coordinates `{WorldX, WorldY, WorldZ}`.".
 -spec sample_biome_at(#worldgen_records:wg_noise_router{}, integer(), integer(), integer()) ->
     non_neg_integer().
 sample_biome_at(#worldgen_records:wg_noise_router{} = Router, WorldX, WorldY, WorldZ) ->
@@ -334,14 +300,8 @@ sample_biome_at(#worldgen_records:wg_noise_router{} = Router, WorldX, WorldY, Wo
     Climate = wg_noise_router:sample_climate(Router, QX * 4, QY * 4, QZ * 4),
     sample_biome_id(Climate, overworld).
 
-%%====================================================================
 %% ProtoChunk Biome Stage & Lookups
-%%====================================================================
 
--doc """
-Populate `#proto_chunk.biomes` (`4x4x4` quart resolution per section) and
-advance `status` to `biomes`.
-""".
 -spec populate_chunk_biomes(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}) ->
     #worldgen_records:proto_chunk{}.
 populate_chunk_biomes(
@@ -395,10 +355,6 @@ populate_chunk_biomes(
         biomes = BiomesMap
     }.
 
--doc """
-Build an O(1) section biome lookup map `#{SecIdx => integer() | tuple()}` from
-`#proto_chunk.biomes` for fast per-block lookups in `wg_surface`.
-""".
 -spec build_section_biome_lookup(#{integer() => non_neg_integer() | [non_neg_integer()]}) ->
     #{integer() => non_neg_integer() | tuple()}.
 build_section_biome_lookup(RawBiomes) ->
@@ -410,7 +366,6 @@ build_section_biome_lookup(RawBiomes) ->
         RawBiomes
     ).
 
--doc "Look up the biome ID at `{LocalX, WorldY, LocalZ}` from a `build_section_biome_lookup/1` map.".
 -spec get_biome_at_block(
     #{integer() => non_neg_integer() | tuple()},
     0..15,
@@ -435,13 +390,11 @@ get_biome_at_block(BiomeLookup, LocalX, WorldY, LocalZ) ->
             end
     end.
 
--doc "Return the flat list of Overworld climate hypercube leaves (primarily for testing).".
 -spec overworld_leaves() -> [rtree_leaf()].
 overworld_leaves() ->
     #{overworld_leaves := Leaves} = get_table(),
     Leaves.
 
--doc "Reference brute-force nearest-hypercube search over all Overworld leaves (for testing).".
 -spec bruteforce_biome_id(float(), float(), float(), float(), float(), float(), atom()) ->
     non_neg_integer().
 bruteforce_biome_id(T, H, C, E, D, W, overworld) ->
@@ -465,7 +418,6 @@ bruteforce_biome_id(T, H, C, E, D, W, overworld) ->
     ),
     BestId.
 
--doc "Return the minimum squared quantized distance from `{T,H,C,E,D,W}` to any Overworld leaf for `BiomeId` (for testing).".
 -spec min_distance_sq_for_biome(float(), float(), float(), float(), float(), float(), non_neg_integer()) ->
     non_neg_integer().
 min_distance_sq_for_biome(T, H, C, E, D, W, BiomeId) ->
@@ -485,9 +437,7 @@ min_distance_sq_for_biome(T, H, C, E, D, W, BiomeId) ->
         overworld_leaves()
     ).
 
-%%====================================================================
 %% Column & Section Biome Sampling Helpers
-%%====================================================================
 
 sample_columns(
     16, _BaseX, _BaseZ, _MinY, _TotalQuartsY,
@@ -587,9 +537,7 @@ all_equal([], _V) -> true;
 all_equal([V | Rest], V) -> all_equal(Rest, V);
 all_equal(_, _) -> false.
 
-%%====================================================================
 %% 7D Quantized R-Tree Construction & Search
-%%====================================================================
 
 build_rtree([]) ->
     error(empty_biome_rtree);
@@ -774,9 +722,7 @@ node_distance_sq(T, H, C, E, D, W, {branch, T0, T1, H0, H1, C0, C1, E0, E1, D0, 
     DW = axis_dist(W, W0, W1),
     DT * DT + DH * DH + DC * DC + DE * DE + DD * DD + DW * DW + OMin.
 
-%%====================================================================
 %% Vanilla OverworldBiomeBuilder Climate Tables
-%%====================================================================
 
 build_overworld_leaves(NameToId) ->
     Temps = {
@@ -1308,9 +1254,7 @@ shattered_biome(3, 4) -> <<"minecraft:windswept_forest">>;
 shattered_biome(3, 5) -> <<"minecraft:windswept_forest">>;
 shattered_biome(_, _) -> none.
 
-%%====================================================================
 %% Loading & Persistence Helpers
-%%====================================================================
 
 get_table() ->
     case persistent_term:get(?PT_KEY, undefined) of

@@ -26,10 +26,6 @@ octaves with vanilla Y-smearing and clamped interpolation scaled by `1 / 128`.
 
 -type blended_noise() :: #blended_noise{}.
 
--doc """
-Create a `BlendedNoise` instance matching vanilla `BlendedNoise.createUnseeded` /
-constructor ordering (`minLimit` 16 octaves, `maxLimit` 16 octaves, `main` 8 octaves).
-""".
 -spec new(wg_random:rng(), float(), float(), float(), float(), float()) ->
     {blended_noise(), wg_random:rng()}.
 new(Rng0, XZScale, YScale, XZFactor, YFactor, SmearScaleMultiplier) ->
@@ -53,7 +49,6 @@ new(Rng0, XZScale, YScale, XZFactor, YFactor, SmearScaleMultiplier) ->
     },
     {Blended, Rng3}.
 
--doc "Sample `BlendedNoise` at world coordinates `{X, Y, Z}`.".
 -spec sample(blended_noise(), float(), float(), float()) -> float().
 sample(
     #blended_noise{
@@ -97,7 +92,6 @@ sample(
         end,
     clamped_lerp(MinVal, MaxVal, Selector) / 128.0.
 
--doc "Convert a `blended_noise()` native record into a plain Erlang tuple for NIF compilation.".
 -spec to_nif_term(blended_noise()) -> tuple().
 to_nif_term(#blended_noise{
     min_octaves = MinOcts,
@@ -120,9 +114,7 @@ to_nif_term(#blended_noise{
         SmearMult
     }.
 
-%%====================================================================
 %% Internal Helpers
-%%====================================================================
 
 -spec extract_octaves(wg_perlin:perlin_noise(), pos_integer()) -> [wg_perlin:improved_noise()].
 extract_octaves(Perlin, Count) ->

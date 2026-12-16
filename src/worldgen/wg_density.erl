@@ -84,14 +84,8 @@ evaluates compiled ASTs with per-point (`cache_once`) and column (`cache_2d`
 
 -type compile_ctx() :: #compile_ctx{}.
 
-%%====================================================================
 %% Registry Loading & Compilation Context
-%%====================================================================
 
--doc """
-Recursively load all `.json` density functions under `Dir`, keyed by
-`<<"minecraft:<rel_path_without_ext>">>`.
-""".
 -spec load_registry(file:filename_all()) -> density_registry().
 load_registry(Dir) ->
     case filelib:is_dir(Dir) of
@@ -109,10 +103,6 @@ load_registry(Dir) ->
             )
     end.
 
--doc """
-Create a compiler context from `#{noises := ..., registry := ..., ...}`.
-Optional keys: `pos_factory`, `seed`, `legacy_random_source`.
-""".
 -spec new_compile_ctx(map()) -> compile_ctx().
 new_compile_ctx(Opts) when is_map(Opts) ->
     Noises = case Opts of
@@ -150,31 +140,21 @@ new_compile_ctx(Opts) when is_map(Opts) ->
         legacy_random_source = Legacy
     }.
 
--doc "Compile a density function JSON term (number, reference, or node map) into an AST.".
 -spec compile(term(), compile_ctx()) -> {ast(), compile_ctx()}.
 compile(Json, #compile_ctx{} = Ctx) ->
     compile_node(Json, #{}, Ctx).
 
-%%====================================================================
 %% Evaluation API
-%%====================================================================
 
--doc "Allocate a fresh runtime evaluation cache.".
 -spec new_cache() -> eval_cache().
 new_cache() ->
     #eval_cache{}.
 
--doc "Evaluate an AST at integer block coordinates `{X, Y, Z}` with a temporary cache.".
 -spec eval(ast(), integer(), integer(), integer()) -> float().
 eval(Ast, X, Y, Z) ->
     {Val, _Cache} = eval(Ast, X, Y, Z, new_cache()),
     Val.
 
--doc """
-Evaluate an AST at integer block coordinates `{X, Y, Z}` threading an
-`eval_cache()`. Resets per-point `cache_once` entries when `{X, Y, Z}`
-changes while preserving `cache_2d` / `flat_cache` entries.
-""".
 -spec eval(ast(), integer(), integer(), integer(), eval_cache()) -> {float(), eval_cache()}.
 eval(Ast, X, Y, Z, #eval_cache{last_pos = LastPos, cache_2d = Cache2D, point_cache = PointCache0}) ->
     PointCache = case LastPos of
@@ -188,7 +168,6 @@ eval(Ast, X, Y, Z, #eval_cache{last_pos = LastPos, cache_2d = Cache2D, point_cac
         point_cache = PointCache1
     }}.
 
--doc "Return `true` when a compiled density AST evaluates identically for all `Y` at a given `{X, Z}`.".
 -spec is_y_independent(ast()) -> boolean().
 is_y_independent({const, _}) -> true;
 is_y_independent({flat_cache, _, _}) -> true;
@@ -226,9 +205,7 @@ is_spline_val_y_independent({const, _}) -> true;
 is_spline_val_y_independent({nested, Coord, _, Vals, _}) ->
     is_y_independent(Coord) andalso lists:all(fun is_spline_val_y_independent/1, tuple_to_list(Vals)).
 
-%%====================================================================
 %% Compiler Internals
-%%====================================================================
 
 -spec compile_node(term(), #{binary() => true}, compile_ctx()) -> {ast(), compile_ctx()}.
 compile_node(Num, _Visiting, Ctx) when is_number(Num) ->
@@ -620,9 +597,7 @@ simplify_mul(Ast, {const, One}) when One == 1.0 ->
 simplify_mul(Ast1, Ast2) ->
     {mul, Ast1, Ast2}.
 
-%%====================================================================
 %% Evaluator Internals
-%%====================================================================
 
 -compile({inline, [
     apply_half_negative/1,
@@ -912,9 +887,7 @@ apply_clamp(V, MinV, _MaxV) when V < MinV -> MinV;
 apply_clamp(V, _MinV, MaxV) when V > MaxV -> MaxV;
 apply_clamp(V, _MinV, _MaxV) -> V.
 
-%%====================================================================
 %% File Loading Helpers
-%%====================================================================
 
 -spec find_json_files(file:filename_all()) -> [file:filename_all()].
 find_json_files(Dir) ->

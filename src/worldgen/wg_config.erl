@@ -54,12 +54,6 @@
     seed_configs := #{atom() => #worldgen_records:wg_seed_config{}}
 }.
 
--doc """
-Supervisor entry point for boot-once initialization.
-
-Returns `ignore` on success so `sup` proceeds synchronously without keeping
-an idle process alive.
-""".
 -spec start_link() -> ignore | {error, term()}.
 start_link() ->
     case init() of
@@ -67,7 +61,6 @@ start_link() ->
         {error, Reason} -> {error, Reason}
     end.
 
--doc "Default worker cap leaving one scheduler responsive for player ticks and I/O.".
 -spec default_max_workers() -> pos_integer().
 default_max_workers() ->
     case erlang:system_info(schedulers_online) - 1 of
@@ -75,24 +68,10 @@ default_max_workers() ->
         _ -> 1
     end.
 
--doc "Initialize worldgen configuration using application environment defaults.".
 -spec init() -> ok | {error, term()}.
 init() ->
     init(#{}).
 
--doc """
-Initialize worldgen configuration with optional overrides:
-
-```erlang
-#{seed => integer(),
-  max_workers => pos_integer(),
-  overworld_settings_path => file:filename_all(),
-  noise_dir => file:filename_all(),
-  density_function_dir => file:filename_all(),
-  noise_backend => module(),
-  tags_dir => file:filename_all()}.
-```
-""".
 -spec init(map()) -> ok | {error, term()}.
 init(Opts) when is_map(Opts) ->
     try
@@ -146,12 +125,10 @@ init(Opts) when is_map(Opts) ->
             {error, InvalidReason}
     end.
 
--doc "Check whether worldgen config has been initialized.".
 -spec is_initialized() -> boolean().
 is_initialized() ->
     persistent_term:get(?PT_KEY, undefined) =/= undefined.
 
--doc "Ensure worldgen config is initialized, calling `init/0` if needed.".
 -spec ensure_initialized() -> ok.
 ensure_initialized() ->
     case is_initialized() of
@@ -159,7 +136,6 @@ ensure_initialized() ->
         false -> ok = init()
     end.
 
--doc "Return the full worldgen configuration map.".
 -spec get() -> config_map().
 get() ->
     case persistent_term:get(?PT_KEY, undefined) of
@@ -167,30 +143,25 @@ get() ->
         Config -> Config
     end.
 
--doc "Return the configured world seed.".
 -spec seed() -> integer().
 seed() ->
     #{seed := Seed} = get(),
     Seed.
 
--doc "Return the configured maximum concurrent generation workers.".
 -spec max_workers() -> pos_integer().
 max_workers() ->
     #{max_workers := MaxWorkers} = get(),
     MaxWorkers.
 
--doc "Return the overworld `noise_settings` metadata map.".
 -spec overworld() -> overworld_map().
 overworld() ->
     #{overworld := Overworld} = get(),
     Overworld.
 
--doc "Return the `#wg_seed_config{}` for the overworld dimension.".
 -spec seed_config() -> #worldgen_records:wg_seed_config{}.
 seed_config() ->
     seed_config(overworld).
 
--doc "Return the `#wg_seed_config{}` for the requested dimension.".
 -spec seed_config(atom()) -> #worldgen_records:wg_seed_config{}.
 seed_config(Dimension) ->
     #{seed_configs := SeedConfigs} = get(),
@@ -201,15 +172,11 @@ seed_config(Dimension) ->
            error({unknown_dimension, Dimension})
    end.
 
--doc """
-Return all loaded `#wg_noise_params{}` keyed by `<<"minecraft:...">>`.
-""".
 -spec noise_params() -> #{binary() => #worldgen_records:wg_noise_params{}}.
 noise_params() ->
     #{noise_params := NoiseParams} = get(),
     NoiseParams.
 
--doc "Return a single `#wg_noise_params{}` by name or raise an error.".
 -spec noise_params(binary()) -> #worldgen_records:wg_noise_params{}.
 noise_params(Name) when is_binary(Name) ->
     Params = noise_params(),
@@ -220,15 +187,12 @@ noise_params(Name) when is_binary(Name) ->
            error({unknown_noise_params, Name})
    end.
 
--doc "Return the configured noise/density backend module.".
 -spec noise_backend() -> module().
 noise_backend() ->
     #{noise_backend := NoiseBackend} = get(),
     NoiseBackend.
 
-%%====================================================================
 %% Internal helpers
-%%====================================================================
 
 resolve_seed(Opts) ->
     Seed = case Opts of

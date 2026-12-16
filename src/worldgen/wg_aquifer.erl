@@ -57,11 +57,8 @@ the `barrier` noise channel.
 
 -type aquifer_state() :: #aquifer_state{}.
 
-%%====================================================================
 %% Public API
-%%====================================================================
 
--doc "Initialize a chunk-local aquifer cell solver from `#wg_seed_config{}`, `#wg_density_grid{}`, and `#wg_aquifer_inputs{}`.".
 -spec new(
     #worldgen_records:wg_seed_config{},
     #worldgen_records:wg_density_grid{},
@@ -134,17 +131,10 @@ new(
         barrier_bin = BarrierBin
     }.
 
--doc "Return `{MinPrelimSurface, MaxPrelimSurface}` across the chunk's `5x5` column corners.".
 -spec prelim_bounds(aquifer_state()) -> {float(), float()}.
 prelim_bounds(#aquifer_state{min_prelim = MinP, max_prelim = MaxP}) ->
     {MinP, MaxP}.
 
--doc """
-Resolve the block ID at an empty (`Density =< 0.0`) voxel `{LocalX, WorldY, LocalZ}`.
-
-Returns `Air`, `Water`, `Lava`, or `DefaultBlock` (stone barrier separating
-adjacent aquifers with different fluid levels or types).
-""".
 -spec compute_fluid(
     aquifer_state(),
     0..15,
@@ -221,7 +211,6 @@ compute_fluid(
             end
     end.
 
--doc "Compute `{CenterX, CenterY, CenterZ, FluidLevel, FluidBlock}` for an individual aquifer cell `{CellX, CellY, CellZ}`.".
 -spec sample_cell_fluid(
     #worldgen_records:wg_seed_config{},
     #worldgen_records:wg_density_grid{},
@@ -254,9 +243,7 @@ sample_cell_fluid(
         ),
     {{CX, CY, CZ, Level, Block}, Cache1}.
 
-%%====================================================================
 %% Internal Helpers
-%%====================================================================
 
 build_cells_x(CX, MaxCX, _MinCY, _MaxCY, _MinCZ, _MaxCZ, _Cfg, _Grid, _Aq, _PF, _Air, _Water, _Lava, Cache, Acc)
   when CX > MaxCX ->

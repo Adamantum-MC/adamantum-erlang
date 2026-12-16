@@ -28,19 +28,12 @@ decoration steps (`0..10`), plus structure piece placement before vegetation.
 -define(DEFAULT_CONFIGURED_DIR, "registry/worldgen/configured_feature").
 -define(MAX_DECORATION_STEPS, 11).
 
-%%====================================================================
 %% Lifecycle & Registry API
-%%====================================================================
 
--doc "Initialize feature registries from default asset directories.".
 -spec init() -> ok | {error, term()}.
 init() ->
     init(#{}).
 
--doc """
-Initialize feature registries with optional directory overrides:
-`#{placed_feature_dir => Dir, configured_feature_dir => Dir}`.
-""".
 -spec init(map()) -> ok | {error, term()}.
 init(Opts) when is_map(Opts) ->
     PlacedDir = resolve_dir(placed_feature_dir, ?DEFAULT_PLACED_DIR, Opts),
@@ -67,12 +60,10 @@ init(Opts) when is_map(Opts) ->
             end
     end.
 
--doc "Return `true` when `wg_features` has been initialized.".
 -spec is_initialized() -> boolean().
 is_initialized() ->
     persistent_term:get(?PT_KEY, undefined) =/= undefined.
 
--doc "Ensure `wg_features` is initialized, loading defaults if needed.".
 -spec ensure_initialized() -> ok.
 ensure_initialized() ->
     case is_initialized() of
@@ -80,7 +71,6 @@ ensure_initialized() ->
         false -> ok = init()
     end.
 
--doc "Look up a placed feature map by identifier (e.g. `<<\"minecraft:trees_plains\">>`).".
 -spec placed_feature(binary()) -> map().
 placed_feature(Name) when is_binary(Name) ->
     ensure_initialized(),
@@ -90,7 +80,6 @@ placed_feature(Name) when is_binary(Name) ->
         error -> error({unknown_placed_feature, Name})
     end.
 
--doc "Look up a configured feature map by identifier (e.g. `<<\"minecraft:oak\">>`).".
 -spec configured_feature(binary()) -> map().
 configured_feature(Name) when is_binary(Name) ->
     ensure_initialized(),
@@ -100,25 +89,20 @@ configured_feature(Name) when is_binary(Name) ->
         error -> error({unknown_configured_feature, Name})
     end.
 
--doc "Return total number of loaded placed features.".
 -spec placed_feature_count() -> non_neg_integer().
 placed_feature_count() ->
     ensure_initialized(),
     #{placed := Map} = persistent_term:get(?PT_KEY),
     map_size(Map).
 
--doc "Return total number of loaded configured features.".
 -spec configured_feature_count() -> non_neg_integer().
 configured_feature_count() ->
     ensure_initialized(),
     #{configured := Map} = persistent_term:get(?PT_KEY),
     map_size(Map).
 
-%%====================================================================
 %% Stage Execution API
-%%====================================================================
 
--doc "Run the `features` stage on a single `#proto_chunk{}` (1x1 fallback mode).".
 -spec apply_features(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}) ->
     #worldgen_records:proto_chunk{}.
 apply_features(
@@ -130,14 +114,6 @@ apply_features(#worldgen_records:proto_chunk{x = CX, z = CZ} = ProtoChunk, SeedC
     UpdatedMap = apply_features({CX, CZ}, #{{CX, CZ} => ProtoChunk}, SeedConfig),
     maps:get({CX, CZ}, UpdatedMap).
 
--doc """
-Run the `features` stage over a 3x3 chunk neighborhood centered at `{CenterX, CenterZ}`.
-
-Places intersecting structures first, then executes all 11 decoration steps
-(`0..10`) across the biomes present in the center chunk, allowing trees, ores,
-and patches to spill cleanly into neighbor chunks, and advances the center chunk
-to `status = features`.
-""".
 -spec apply_features(
     {integer(), integer()},
     #{{integer(), integer()} => #worldgen_records:proto_chunk{}},
@@ -199,7 +175,6 @@ apply_features(
     OutCenter = maps:get(Center, OutMap),
     OutMap#{Center => OutCenter#worldgen_records:proto_chunk{status = features}}.
 
--doc "Evaluate a list of placement modifiers starting from `OriginPos`.".
 -spec eval_modifiers(
     [map()],
     [{integer(), integer(), integer()}],
@@ -213,9 +188,7 @@ eval_modifiers([Mod | Rest], Positions, Rng0, Reg, Ctx) ->
     {NextPositions, Rng1} = apply_single_modifier(Mod, Positions, Rng0, Reg, Ctx),
     eval_modifiers(Rest, NextPositions, Rng1, Reg, Ctx).
 
-%%====================================================================
 %% Decoration Loop
-%%====================================================================
 
 collect_center_biomes(#worldgen_records:proto_chunk{biomes = RawBiomes}) ->
     BiomeMap = maps:fold(
@@ -326,9 +299,7 @@ place_feature_ref(#{<<"type">> := _} = InlineConfigured, Pos, Rng, Ctx, Reg) ->
 place_feature_ref(_, _Pos, Rng, _Ctx, Reg) ->
     {Reg, Rng}.
 
-%%====================================================================
 %% Placement Modifiers
-%%====================================================================
 
 apply_single_modifier(_, [], Rng, _Reg, _Ctx) ->
     {[], Rng};
@@ -594,9 +565,7 @@ biome_info_noise(X, Z, Scale) ->
             (float(H) / 32768.0) - 1.0
     end.
 
-%%====================================================================
 %% Block Predicates & Rule Tests
-%%====================================================================
 
 eval_block_predicate(Pred, {X, Y, Z}, Reg) ->
     Pos = case maps:get(<<"offset">>, Pred, undefined) of
@@ -682,9 +651,7 @@ eval_rule_test(#{<<"predicate_type">> := <<"minecraft:random_blockstate_match">>
 eval_rule_test(_, _BlockId, Rng) ->
     {false, Rng}.
 
-%%====================================================================
 %% Providers (Int, Height, BlockState)
-%%====================================================================
 
 eval_int_provider(N, Rng) when is_integer(N) ->
     {N, Rng};
@@ -890,9 +857,7 @@ resolve_state(#{<<"Name">> := Name} = StateMap) ->
 resolve_state(_) ->
     wg_blocks:air().
 
-%%====================================================================
 %% Configured Feature Placement
-%%====================================================================
 
 place_configured(#{<<"type">> := <<"minecraft:ore">>, <<"config">> := Cfg}, Pos, Rng, _Ctx, Reg) ->
     place_ore(Cfg, Pos, Rng, Reg);
@@ -2430,9 +2395,7 @@ monster_room_scan_z(DZ, MaxZ, DX, DY, X, Y, Z, MnX, MxX, MnZ, MxZ, Reg, Openings
             monster_room_scan_z(DZ + 1, MaxZ, DX, DY, X, Y, Z, MnX, MxX, MnZ, MxZ, Reg, Openings)
     end.
 
-%%====================================================================
 %% Seeding & Asset Loading
-%%====================================================================
 
 population_seed(WorldSeed, BaseX, BaseZ, true) ->
     Rng0 = wg_random:legacy_from_seed(WorldSeed),

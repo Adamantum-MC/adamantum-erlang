@@ -80,15 +80,8 @@ over `#proto_chunk.sections`.
 -type surface_system() :: #wg_surface_system{}.
 -type eval_ctx() :: #surface_eval_ctx{}.
 
-%%====================================================================
 %% Compilation API
-%%====================================================================
 
--doc """
-Compile a `surface_rule` JSON tree into a `#wg_surface_system{}`.
-
-`Opts` must include `noises`, `pos_factory`, `min_y`, and `height`.
-""".
 -spec compile(map(), map()) -> surface_system().
 compile(SurfaceRuleJson, Opts) when is_map(SurfaceRuleJson), is_map(Opts) ->
     wg_blocks:ensure_initialized(),
@@ -119,7 +112,6 @@ compile(SurfaceRuleJson, Opts) when is_map(SurfaceRuleJson), is_map(Opts) ->
         clay_bands = ClayBands
     }.
 
--doc "Generate the 192-entry terracotta strata tuple deterministically from `Rng`.".
 -spec generate_clay_bands(wg_random:rng()) -> tuple().
 generate_clay_bands(Rng0) ->
     wg_blocks:ensure_initialized(),
@@ -140,15 +132,8 @@ generate_clay_bands(Rng0) ->
     {Bands5, _Rng6} = fill_white_bands(WhiteCount + 9, 0, Bands4, White, LightGray, Rng5),
     list_to_tuple(array:to_list(Bands5)).
 
-%%====================================================================
 %% ProtoChunk Surface Application
-%%====================================================================
 
--doc """
-Run the `surface` stage over a `#proto_chunk{}`, replacing `DefaultBlock`
-(and bedrock floor) according to `#wg_seed_config.surface_rule` while
-preserving ore vein blocks placed during the `noise` stage.
-""".
 -spec apply_surface(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}) ->
     #worldgen_records:proto_chunk{}.
 apply_surface(
@@ -221,16 +206,12 @@ apply_surface(
             }
     end.
 
-%%====================================================================
 %% Direct Rule & Condition Evaluation API
-%%====================================================================
 
--doc "Extract the compiled `rule_ast()` from a `#wg_surface_system{}`.".
 -spec rule_ast(surface_system()) -> rule_ast().
 rule_ast(#wg_surface_system{rule = Rule}) ->
     Rule.
 
--doc "Build a `#surface_eval_ctx{}` from a map of options (primarily for unit testing).".
 -spec new_eval_ctx(map()) -> eval_ctx().
 new_eval_ctx(Opts) when is_map(Opts) ->
     #surface_eval_ctx{
@@ -250,7 +231,6 @@ new_eval_ctx(Opts) when is_map(Opts) ->
         clay_bands = maps:get(clay_bands, Opts, {})
     }.
 
--doc "Evaluate a compiled `rule_ast()` against an `eval_ctx()`, returning `{ok, BlockId, Ctx1}` or `{none, Ctx1}`.".
 -spec eval_rule(rule_ast(), eval_ctx()) -> {ok, non_neg_integer(), eval_ctx()} | {none, eval_ctx()}.
 eval_rule({block, StateId}, Ctx) ->
     {ok, StateId, Ctx};
@@ -284,7 +264,6 @@ eval_sequence([Rule | Rest], Ctx0) ->
         {none, Ctx1} -> eval_sequence(Rest, Ctx1)
     end.
 
--doc "Evaluate a compiled `cond_ast()` against an `eval_ctx()`, returning `{boolean(), eval_ctx()}`.".
 -spec eval_cond(cond_ast(), eval_ctx()) -> {boolean(), eval_ctx()}.
 eval_cond({not_cond, Inner}, Ctx0) ->
     {Res, Ctx1} = eval_cond(Inner, Ctx0),
@@ -387,9 +366,7 @@ eval_cond(temperature, #surface_eval_ctx{
 } = Ctx) ->
     {wg_biome_source:cold_enough_to_snow(BiomeId, WX, WY, WZ), Ctx}.
 
-%%====================================================================
 %% Column Scan Helpers
-%%====================================================================
 
 process_columns(
     256, _BaseX, _BaseZ, _MinY, _MinSec, _TopSec,
@@ -701,9 +678,7 @@ all_equal([], _V) -> true;
 all_equal([V | Rest], V) -> all_equal(Rest, V);
 all_equal(_, _) -> false.
 
-%%====================================================================
 %% Compiler & Clay Band Helpers
-%%====================================================================
 
 compile_rule(#{<<"type">> := <<"minecraft:sequence">>, <<"sequence">> := Seq}, Noises, PF, MinY, H, BR)
   when is_list(Seq) ->

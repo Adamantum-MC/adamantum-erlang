@@ -21,11 +21,8 @@ Caches compiled router resources per `{Seed, LegacyRandom, RouterHash}` in ETS
 -define(PT_LOADED_KEY, {wg_noise_nif, loaded}).
 -define(ROUTER_ETS, wg_noise_nif_routers).
 
-%%====================================================================
 %% NIF Initialization
-%%====================================================================
 
--doc false.
 -spec init_nif() -> ok.
 init_nif() ->
     SoBase = find_so_path(),
@@ -41,16 +38,12 @@ init_nif() ->
             ok
     end.
 
--doc "Return `true` when the native C NIF library `priv/wg_noise_nif.so` is loaded.".
 -spec is_nif_loaded() -> boolean().
 is_nif_loaded() ->
     persistent_term:get(?PT_LOADED_KEY, false) =:= true.
 
-%%====================================================================
 %% wg_noise_backend Callback
-%%====================================================================
 
--doc "Evaluate chunk density grid and aquifer/ore-vein inputs using the native C NIF (or fallback).".
 -spec evaluate_chunk(#worldgen_records:wg_seed_config{}, integer(), integer()) ->
     {#worldgen_records:wg_density_grid{}, #worldgen_records:wg_aquifer_inputs{}}.
 evaluate_chunk(
@@ -128,16 +121,12 @@ evaluate_chunk(
             {Grid, AquiferInputs}
     end.
 
-%%====================================================================
 %% NIF Stubs
-%%====================================================================
 
--doc false.
 -spec compile_router_nif(tuple()) -> {ok, reference()}.
 compile_router_nif(_RouterTuple) ->
     erlang:nif_error(nif_not_loaded).
 
--doc false.
 -spec eval_chunk_nif(
     reference(),
     integer(), integer(),
@@ -148,9 +137,7 @@ compile_router_nif(_RouterTuple) ->
 eval_chunk_nif(_Res, _BaseX, _BaseZ, _CornerXZ, _CornerY, _MinY, _CellW, _CellH, _AqEn, _VeinEn) ->
     erlang:nif_error(nif_not_loaded).
 
-%%====================================================================
 %% Internal Helpers
-%%====================================================================
 
 find_so_path() ->
     case code:priv_dir(adamantum) of

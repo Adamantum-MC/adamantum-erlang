@@ -98,9 +98,7 @@ Provides:
     player_mon_to_pid = #{} :: #{reference() => pid()}
 }.
 
-%%====================================================================
 %% Lifecycle & Config API
-%%====================================================================
 
 -spec default_max_workers() -> pos_integer().
 default_max_workers() ->
@@ -122,9 +120,7 @@ stop() ->
 stop(ServerRef) ->
     gen_server:stop(ServerRef).
 
-%%====================================================================
 %% Job API
-%%====================================================================
 
 -spec submit(coords(), fun(() -> term())) -> {ok, reference()}.
 submit(Coords, WorkFun) ->
@@ -163,9 +159,7 @@ cancel(JobRef) ->
 cancel(ServerRef, JobRef) when is_reference(JobRef) ->
     gen_server:cast(ServerRef, {cancel, JobRef}).
 
-%%====================================================================
 %% Player Tracking API
-%%====================================================================
 
 -spec update_player_chunk(pid(), coords()) -> ok.
 update_player_chunk(PlayerPid, Coords) ->
@@ -184,9 +178,7 @@ remove_player(PlayerPid) ->
 remove_player(ServerRef, PlayerPid) when is_pid(PlayerPid) ->
     gen_server:cast(ServerRef, {remove_player, PlayerPid}).
 
-%%====================================================================
 %% Introspection API
-%%====================================================================
 
 -spec stats() -> map().
 stats() ->
@@ -196,9 +188,7 @@ stats() ->
 stats(ServerRef) ->
     gen_server:call(ServerRef, stats, 30000).
 
-%%====================================================================
 %% gen_server callbacks
-%%====================================================================
 
 init([Opts]) ->
     case resolve_max_workers(Opts) of
@@ -322,9 +312,7 @@ terminate(_Reason, State) ->
 code_change(_OldVsn, State, _Extra) ->
     {ok, State}.
 
-%%====================================================================
 %% Internal helpers
-%%====================================================================
 
 resolve_max_workers(Opts) ->
     Val = case maps:find(max_workers, Opts) of

@@ -42,19 +42,12 @@ and `terrain_adaptation` foundations.
 -define(DEFAULT_NBT_DIR, "registry/structure").
 -define(REF_RADIUS, 8).
 
-%%====================================================================
 %% Lifecycle & Registry API
-%%====================================================================
 
--doc "Initialize structure registries from default asset directories.".
 -spec init() -> ok | {error, term()}.
 init() ->
     init(#{}).
 
--doc """
-Initialize structure registries with optional directory overrides:
-`#{structure_set_dir, structure_dir, template_pool_dir, processor_list_dir, nbt_dir}`.
-""".
 -spec init(map()) -> ok | {error, term()}.
 init(Opts) when is_map(Opts) ->
     SetDir = resolve_dir(structure_set_dir, ?DEFAULT_STRUCTURE_SET_DIR, Opts),
@@ -97,12 +90,10 @@ init(Opts) when is_map(Opts) ->
             end
     end.
 
--doc "Return `true` when `wg_structures` has been initialized.".
 -spec is_initialized() -> boolean().
 is_initialized() ->
     persistent_term:get(?PT_KEY, undefined) =/= undefined.
 
--doc "Ensure `wg_structures` is initialized, loading defaults if needed.".
 -spec ensure_initialized() -> ok.
 ensure_initialized() ->
     case is_initialized() of
@@ -110,39 +101,32 @@ ensure_initialized() ->
         false -> ok = init()
     end.
 
--doc "Return all loaded `structure_set` definitions keyed by identifier.".
 -spec structure_sets() -> #{binary() => map()}.
 structure_sets() ->
     ensure_initialized(),
     #{structure_sets := Map} = persistent_term:get(?PT_KEY),
     Map.
 
--doc "Return all loaded `structure` definitions keyed by identifier.".
 -spec structures() -> #{binary() => map()}.
 structures() ->
     ensure_initialized(),
     #{structures := Map} = persistent_term:get(?PT_KEY),
     Map.
 
--doc "Return all loaded `template_pool` definitions keyed by identifier.".
 -spec template_pools() -> #{binary() => map()}.
 template_pools() ->
     ensure_initialized(),
     #{template_pools := Map} = persistent_term:get(?PT_KEY),
     Map.
 
--doc "Return all loaded `processor_list` definitions keyed by identifier.".
 -spec processor_lists() -> #{binary() => map()}.
 processor_lists() ->
     ensure_initialized(),
     #{processor_lists := Map} = persistent_term:get(?PT_KEY),
     Map.
 
-%%====================================================================
 %% Stage API
-%%====================================================================
 
--doc "Execute the `structure_starts` stage on a `#proto_chunk{}`.".
 -spec run_structure_starts(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}) ->
     #worldgen_records:proto_chunk{}.
 run_structure_starts(
@@ -160,11 +144,6 @@ run_structure_starts(
         structure_starts = Starts
     }.
 
--doc """
-Execute the `structure_references` stage on a `#proto_chunk{}` using a map of
-neighbor `#proto_chunk{}`s (or cached neighbor starts when absent). Scans radius
-`8` (`17x17` chunks).
-""".
 -spec run_structure_references(
     #worldgen_records:proto_chunk{},
     #worldgen_records:wg_seed_config{},
@@ -218,10 +197,6 @@ run_structure_references(
         structure_references = Refs
     }.
 
--doc """
-Return cached `#wg_structure_start{}` records originating in `{ChunkX, ChunkZ}`
-from ETS (`wg_structures_cache`), computing and caching on miss.
-""".
 -spec cached_structure_starts(#worldgen_records:wg_seed_config{}, integer(), integer()) ->
     #{binary() => #worldgen_records:wg_structure_start{}}.
 cached_structure_starts(#worldgen_records:wg_seed_config{noise_router = undefined}, _CX, _CZ) ->
@@ -242,10 +217,6 @@ cached_structure_starts(
             Starts
     end.
 
--doc """
-Compute all `#wg_structure_start{}` records originating in `{ChunkX, ChunkZ}`
-deterministically from `#wg_seed_config{}`.
-""".
 -spec compute_structure_starts(#worldgen_records:wg_seed_config{}, integer(), integer()) ->
     #{binary() => #worldgen_records:wg_structure_start{}}.
 compute_structure_starts(#worldgen_records:wg_seed_config{noise_router = undefined}, _CX, _CZ) ->
@@ -284,10 +255,6 @@ compute_structure_starts(
         Sets
     ).
 
--doc """
-Place all structure pieces intersecting the center chunk of `Region` into
-`Region`, applying rotation, `processor_list` rules, and `terrain_adaptation`.
-""".
 -spec place_chunk_structures(
     {integer(), integer()},
     wg_region:region(),
@@ -338,9 +305,7 @@ place_chunk_structures(
         AllStarts
     ).
 
-%%====================================================================
 %% Placement Rules (`random_spread` & `concentric_rings`)
-%%====================================================================
 
 matches_placement(
     _SetName,
@@ -402,7 +367,6 @@ check_exclusion_zone(#{<<"exclusion_zone">> := #{<<"chunk_count">> := Radius, <<
 check_exclusion_zone(_, _Seed, _CX, _CZ) ->
     true.
 
--doc "Compute the unique candidate chunk inside the `random_spread` grid cell containing `{ChunkX, ChunkZ}`.".
 -spec random_spread_chunk(integer(), integer(), pos_integer(), non_neg_integer(), {integer(), integer()}) ->
     {integer(), integer()}.
 random_spread_chunk(Seed, Salt, Spacing, Separation, Coords) ->
@@ -425,7 +389,6 @@ spread_offset(<<"triangular">>, Bound, Rng0) ->
 spread_offset(_, Bound, Rng0) ->
     wg_random:next_int(Bound, Rng0).
 
--doc "Deterministically compute `Count` concentric-ring stronghold chunk coordinates from `Seed` (cached in ETS).".
 -spec concentric_ring_positions(integer(), pos_integer(), pos_integer(), pos_integer()) ->
     [{integer(), integer()}].
 concentric_ring_positions(Seed, Count, Distance, Spread) ->
@@ -522,9 +485,7 @@ is_overworld_structure(overworld, #{<<"biomes">> := Biomes}) ->
 is_overworld_structure(_, _) ->
     true.
 
-%%====================================================================
 %% Structure Start Assembly (Jigsaw & Classic Overworld Structures)
-%%====================================================================
 
 build_structure_start(
     StrName,
@@ -802,9 +763,7 @@ build_classic_pieces(StrType, _StrDef, X, Y, Z, _Rot, _Rng) ->
         projection = rigid
     }].
 
-%%====================================================================
 %% Piece Placement & Processors
-%%====================================================================
 
 place_single_piece(
     #worldgen_records:wg_structure_piece{
@@ -1009,11 +968,8 @@ match_proc_pred(#{<<"predicate_type">> := <<"minecraft:random_block_match">>, <<
 match_proc_pred(_, _Id, _X, _Y, _Z) ->
     false.
 
-%%====================================================================
 %% Lazy NBT Template Loader
-%%====================================================================
 
--doc "Load and decode a `.nbt` structure template (e.g. `<<\"minecraft:village/plains/town_centers/plains_fountain_01\">>`).".
 -spec load_nbt_template(binary()) -> {ok, map()} | {error, term()}.
 load_nbt_template(Loc) when is_binary(Loc) ->
     ensure_initialized(),
@@ -1160,11 +1116,8 @@ resolve_state_map(#{<<"Name">> := Name} = StateMap) ->
 resolve_state_map(_) ->
     wg_blocks:air().
 
-%%====================================================================
 %% Geometry & Helpers
-%%====================================================================
 
--doc "Return `true` when two 6-tuple 3D bounding boxes `{MinX,MinY,MinZ,MaxX,MaxY,MaxZ}` intersect.".
 -spec boxes_intersect(
     {integer(), integer(), integer(), integer(), integer(), integer()},
     {integer(), integer(), integer(), integer(), integer(), integer()}

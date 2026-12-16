@@ -31,11 +31,8 @@ Protocol 776 `level_chunk_with_light` heightmap array format.
 
 -define(MASK64, 16#FFFFFFFFFFFFFFFF).
 
-%%====================================================================
 %% Public API
-%%====================================================================
 
--doc "Compute all 5 packed heightmaps (`#{heightmap_type() => [integer()]}`) for a `#proto_chunk{}`.".
 -spec compute_all(#worldgen_records:proto_chunk{}) -> #{heightmap_type() => [integer()]}.
 compute_all(#worldgen_records:proto_chunk{
     min_y = MinY,
@@ -67,11 +64,6 @@ compute_all(#worldgen_records:proto_chunk{
         motion_blocking_no_leaves => MBNLPacked
     }.
 
--doc """
-Compute a 256-tuple of raw `WORLD_SURFACE_WG` `WorldY` integers (highest
-non-air block `WorldY`, or `MinY - 1` if empty), indexed by
-`LocalX + LocalZ * 16 + 1`.
-""".
 -spec compute_world_surface_wg_heights(#worldgen_records:proto_chunk{}) -> tuple().
 compute_world_surface_wg_heights(#worldgen_records:proto_chunk{
     min_y = MinY,
@@ -87,7 +79,6 @@ compute_world_surface_wg_heights(#worldgen_records:proto_chunk{
     HeightsRev = scan_ws_columns(0, TopActiveSec, MinSec, EmptyY, SecTuples, []),
     list_to_tuple(lists:reverse(HeightsRev)).
 
--doc "Compute `bits_per_entry` needed to represent `0..Height` (9 for `Height = 384`).".
 -spec bits_for_height(pos_integer()) -> pos_integer().
 bits_for_height(Height) when is_integer(Height), Height > 0 ->
     bits_needed(Height + 1, 1, 2).
@@ -97,7 +88,6 @@ bits_needed(Limit, Bits, Cap) when Cap >= Limit ->
 bits_needed(Limit, Bits, Cap) ->
     bits_needed(Limit, Bits + 1, Cap bsl 1).
 
--doc "Pack 256 height values (`0..Height`) LSB-first into signed 64-bit integers.".
 -spec pack_heights([non_neg_integer()], pos_integer()) -> [integer()].
 pack_heights(Heights, Height) when length(Heights) =:= 256, is_integer(Height), Height > 0 ->
     Bpe = bits_for_height(Height),
@@ -105,7 +95,6 @@ pack_heights(Heights, Height) when length(Heights) =:= 256, is_integer(Height), 
     Mask = (1 bsl Bpe) - 1,
     pack_longs(Heights, Bpe, EntriesPerLong, Mask, []).
 
--doc "Unpack 256 height values from packed 64-bit integers.".
 -spec unpack_heights([integer()], pos_integer(), non_neg_integer()) -> [non_neg_integer()].
 unpack_heights(Longs, Height, Count) when is_list(Longs), is_integer(Height), Height > 0, is_integer(Count) ->
     Bpe = bits_for_height(Height),
@@ -113,7 +102,6 @@ unpack_heights(Longs, Height, Count) when is_list(Longs), is_integer(Height), He
     Mask = (1 bsl Bpe) - 1,
     unpack_longs(Longs, Bpe, EntriesPerLong, Mask, Count, []).
 
--doc "Read a single `(LocalX, LocalZ)` height (`WorldY = MinY + StoredHeight`) from packed longs.".
 -spec get_height([integer()], 0..15, 0..15, integer(), pos_integer()) -> integer().
 get_height(Longs, LocalX, LocalZ, MinY, Height)
   when LocalX >= 0, LocalX =< 15, LocalZ >= 0, LocalZ =< 15 ->
@@ -127,7 +115,6 @@ get_height(Longs, LocalX, LocalZ, MinY, Height)
     Val = ((LongVal band ?MASK64) bsr BitOff) band Mask,
     MinY + Val.
 
--doc "Protocol 776 numeric heightmap type ID.".
 -spec heightmap_type_id(heightmap_type()) -> 0..5.
 heightmap_type_id(world_surface_wg) -> 0;
 heightmap_type_id(world_surface) -> 1;
@@ -135,7 +122,6 @@ heightmap_type_id(ocean_floor_wg) -> 2;
 heightmap_type_id(motion_blocking) -> 4;
 heightmap_type_id(motion_blocking_no_leaves) -> 5.
 
--doc "Convert heightmap map into Protocol 776 `level_chunk_with_light` `heightmaps` array entries.".
 -spec to_network_heightmaps(#{atom() => [integer()]}) -> [{non_neg_integer(), [integer()]}].
 to_network_heightmaps(HeightmapsMap) when is_map(HeightmapsMap), map_size(HeightmapsMap) =:= 0 ->
     [];
@@ -155,9 +141,7 @@ to_network_heightmaps(HeightmapsMap) when is_map(HeightmapsMap) ->
         Keys
     ).
 
-%%====================================================================
 %% Internal Helpers
-%%====================================================================
 
 prepare_sections_top_down(MaxSec, MinSec, RawSections, Air) ->
     TopActiveSec = find_top_non_air_sec(MaxSec, MinSec, RawSections),

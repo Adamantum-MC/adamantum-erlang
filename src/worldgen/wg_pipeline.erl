@@ -39,7 +39,6 @@ records ready for `chunk_manager` and packet serialization.
     generate_chunk/4
 ]).
 
--doc "Ordered list of vanilla chunk generation stages.".
 -spec stages() -> [worldgen_records:wg_stage()].
 stages() ->
     [
@@ -57,7 +56,6 @@ stages() ->
         full
     ].
 
--doc "Zero-based ordinal index of a `wg_stage()`.".
 -spec stage_index(worldgen_records:wg_stage()) -> 0..11.
 stage_index(empty) -> 0;
 stage_index(structure_starts) -> 1;
@@ -73,7 +71,6 @@ stage_index(spawn) -> 10;
 stage_index(full) -> 11;
 stage_index(Other) -> error({unknown_stage, Other}).
 
--doc "Required neighbor chunk radius `R` for stage `S` (Section 3.5).".
 -spec stage_neighbor_radius(worldgen_records:wg_stage()) -> 0 | 1 | 8.
 stage_neighbor_radius(structure_references) -> 8;
 stage_neighbor_radius(features) -> 1;
@@ -82,7 +79,6 @@ stage_neighbor_radius(Stage) ->
     _ = stage_index(Stage),
     0.
 
--doc "Return the immediate predecessor stage of `Stage`.".
 -spec prev_stage(worldgen_records:wg_stage()) -> worldgen_records:wg_stage().
 prev_stage(structure_starts) -> empty;
 prev_stage(structure_references) -> structure_starts;
@@ -97,7 +93,6 @@ prev_stage(spawn) -> light;
 prev_stage(full) -> spawn;
 prev_stage(empty) -> error(no_prev_stage_for_empty).
 
--doc "Return the immediate successor stage of `Stage`.".
 -spec next_stage(worldgen_records:wg_stage()) -> worldgen_records:wg_stage().
 next_stage(empty) -> structure_starts;
 next_stage(structure_starts) -> structure_references;
@@ -112,7 +107,6 @@ next_stage(light) -> spawn;
 next_stage(spawn) -> full;
 next_stage(full) -> error(no_next_stage_for_full).
 
--doc "Return the `wg_scheduler` lease mode required for `Stage`.".
 -spec stage_lease(worldgen_records:wg_stage()) -> single | region_3x3.
 stage_lease(features) -> region_3x3;
 stage_lease(light) -> region_3x3;
@@ -120,12 +114,10 @@ stage_lease(Stage) ->
     _ = stage_index(Stage),
     single.
 
--doc "Allocate an `empty` `#proto_chunk{}` using `wg_config:seed_config()`.".
 -spec new_proto_chunk(integer(), integer()) -> #worldgen_records:proto_chunk{}.
 new_proto_chunk(ChunkX, ChunkZ) ->
     new_proto_chunk(wg_config:seed_config(), ChunkX, ChunkZ).
 
--doc "Allocate an `empty` `#proto_chunk{}` from an explicit `#wg_seed_config{}`.".
 -spec new_proto_chunk(#worldgen_records:wg_seed_config{}, integer(), integer()) -> #worldgen_records:proto_chunk{}.
 new_proto_chunk(#worldgen_records:wg_seed_config{min_y = MinY, height = Height}, ChunkX, ChunkZ)
   when is_integer(ChunkX), is_integer(ChunkZ) ->
@@ -137,19 +129,16 @@ new_proto_chunk(#worldgen_records:wg_seed_config{min_y = MinY, height = Height},
         status = empty
     }.
 
--doc "Execute the `structure_starts` stage on a `#proto_chunk{}`.".
 -spec run_structure_starts_stage(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}) ->
     #worldgen_records:proto_chunk{}.
 run_structure_starts_stage(#worldgen_records:proto_chunk{} = ProtoChunk, #worldgen_records:wg_seed_config{} = SeedConfig) ->
     wg_structures:run_structure_starts(ProtoChunk, SeedConfig).
 
--doc "Execute the `structure_references` stage on a `#proto_chunk{}`.".
 -spec run_structure_references_stage(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}) ->
     #worldgen_records:proto_chunk{}.
 run_structure_references_stage(ProtoChunk, SeedConfig) ->
     run_structure_references_stage(ProtoChunk, SeedConfig, #{}).
 
--doc "Execute the `structure_references` stage with precomputed neighbor `#proto_chunk{}`s.".
 -spec run_structure_references_stage(
     #worldgen_records:proto_chunk{},
     #worldgen_records:wg_seed_config{},
@@ -158,19 +147,16 @@ run_structure_references_stage(ProtoChunk, SeedConfig) ->
 run_structure_references_stage(#worldgen_records:proto_chunk{} = ProtoChunk, #worldgen_records:wg_seed_config{} = SeedConfig, NeighborMap) ->
     wg_structures:run_structure_references(ProtoChunk, SeedConfig, NeighborMap).
 
--doc "Execute the `biomes` stage on a `#proto_chunk{}`.".
 -spec run_biomes_stage(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}) ->
     #worldgen_records:proto_chunk{}.
 run_biomes_stage(#worldgen_records:proto_chunk{} = ProtoChunk, #worldgen_records:wg_seed_config{} = SeedConfig) ->
     wg_biome_source:populate_chunk_biomes(ProtoChunk, SeedConfig).
 
--doc "Execute the `noise` stage on a `#proto_chunk{}` using the configured backend.".
 -spec run_noise_stage(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}) ->
     #worldgen_records:proto_chunk{}.
 run_noise_stage(ProtoChunk, SeedConfig) ->
     run_noise_stage(ProtoChunk, SeedConfig, #{}).
 
--doc "Execute the `noise` stage on a `#proto_chunk{}` with optional `#{noise_backend => Mod}`.".
 -spec run_noise_stage(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}, map()) ->
     #worldgen_records:proto_chunk{}.
 run_noise_stage(
@@ -234,28 +220,24 @@ run_noise_stage(
     },
     update_heightmaps(Proto1).
 
--doc "Execute the `surface` stage on a `#proto_chunk{}` and refresh its heightmaps.".
 -spec run_surface_stage(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}) ->
     #worldgen_records:proto_chunk{}.
 run_surface_stage(#worldgen_records:proto_chunk{} = ProtoChunk, #worldgen_records:wg_seed_config{} = SeedConfig) ->
     Proto1 = wg_surface:apply_surface(ProtoChunk, SeedConfig),
     update_heightmaps(Proto1).
 
--doc "Execute the `carvers` stage on a `#proto_chunk{}` and refresh its heightmaps.".
 -spec run_carvers_stage(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}) ->
     #worldgen_records:proto_chunk{}.
 run_carvers_stage(#worldgen_records:proto_chunk{} = ProtoChunk, #worldgen_records:wg_seed_config{} = SeedConfig) ->
     Proto1 = wg_carvers:apply_carvers(ProtoChunk, SeedConfig),
     update_heightmaps(Proto1).
 
--doc "Execute the `features` stage on a single `#proto_chunk{}` (1x1 fallback) and refresh its heightmaps.".
 -spec run_features_stage(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}) ->
     #worldgen_records:proto_chunk{}.
 run_features_stage(#worldgen_records:proto_chunk{} = ProtoChunk, #worldgen_records:wg_seed_config{} = SeedConfig) ->
     Proto1 = wg_features:apply_features(ProtoChunk, SeedConfig),
     update_heightmaps(Proto1).
 
--doc "Execute the `features` stage over a 3x3 chunk map centered at `Center`, refreshing the center chunk's heightmaps.".
 -spec run_features_stage(
     {integer(), integer()},
     #{{integer(), integer()} => #worldgen_records:proto_chunk{}},
@@ -266,19 +248,16 @@ run_features_stage(Center, ProtoMap, #worldgen_records:wg_seed_config{} = SeedCo
     CenterProto = update_heightmaps(maps:get(Center, OutMap)),
     OutMap#{Center => CenterProto}.
 
--doc "Execute the `initialize_light` stage on a `#proto_chunk{}`.".
 -spec run_initialize_light_stage(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}) ->
     #worldgen_records:proto_chunk{}.
 run_initialize_light_stage(#worldgen_records:proto_chunk{} = ProtoChunk, #worldgen_records:wg_seed_config{} = SeedConfig) ->
     wg_light:initialize_light(ProtoChunk, SeedConfig).
 
--doc "Execute the `light` stage on a single `#proto_chunk{}` (1x1 fallback).".
 -spec run_light_stage(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}) ->
     #worldgen_records:proto_chunk{}.
 run_light_stage(#worldgen_records:proto_chunk{} = ProtoChunk, #worldgen_records:wg_seed_config{} = SeedConfig) ->
     wg_light:propagate_light(ProtoChunk, SeedConfig).
 
--doc "Execute the `light` stage over a 3x3 chunk map centered at `Center`.".
 -spec run_light_stage(
     {integer(), integer()},
     #{{integer(), integer()} => #worldgen_records:proto_chunk{}},
@@ -287,7 +266,6 @@ run_light_stage(#worldgen_records:proto_chunk{} = ProtoChunk, #worldgen_records:
 run_light_stage(Center, ProtoMap, #worldgen_records:wg_seed_config{} = SeedConfig) ->
     wg_light:propagate_light(Center, ProtoMap, SeedConfig).
 
--doc "Execute the `spawn` stage on a `#proto_chunk{}` (deterministic initial creature spawn placements).".
 -spec run_spawn_stage(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}) ->
     #worldgen_records:proto_chunk{}.
 run_spawn_stage(
@@ -310,13 +288,11 @@ run_spawn_stage(
         spawn_entities = Entities
     }.
 
--doc "Recompute all 5 packed heightmaps on `#proto_chunk.heightmaps`.".
 -spec update_heightmaps(#worldgen_records:proto_chunk{}) -> #worldgen_records:proto_chunk{}.
 update_heightmaps(#worldgen_records:proto_chunk{} = ProtoChunk) ->
     Heightmaps = wg_heightmaps:compute_all(ProtoChunk),
     ProtoChunk#worldgen_records:proto_chunk{heightmaps = Heightmaps}.
 
--doc "Finalize a `#proto_chunk{}` into a `#chunk_column{}` in one bulk pass per section.".
 -spec finalize_chunk(#worldgen_records:proto_chunk{}) -> #chunk_records:chunk_column{}.
 finalize_chunk(#worldgen_records:proto_chunk{
     x = ChunkX,
@@ -367,17 +343,14 @@ finalize_chunk(#worldgen_records:proto_chunk{
         light = LightData
     }.
 
--doc "Generate a `#chunk_column{}` for `{ChunkX, ChunkZ}` using `wg_config:seed_config()`.".
 -spec generate_chunk(integer(), integer()) -> #chunk_records:chunk_column{}.
 generate_chunk(ChunkX, ChunkZ) ->
     generate_chunk(wg_config:seed_config(), ChunkX, ChunkZ).
 
--doc "Generate a `#chunk_column{}` using an explicit `#wg_seed_config{}`.".
 -spec generate_chunk(#worldgen_records:wg_seed_config{}, integer(), integer()) -> #chunk_records:chunk_column{}.
 generate_chunk(SeedConfig, ChunkX, ChunkZ) ->
     generate_chunk(SeedConfig, ChunkX, ChunkZ, #{}).
 
--doc "Generate a `#chunk_column{}` using an explicit `#wg_seed_config{}` and options.".
 -spec generate_chunk(#worldgen_records:wg_seed_config{}, integer(), integer(), map()) -> #chunk_records:chunk_column{}.
 generate_chunk(#worldgen_records:wg_seed_config{} = SeedConfig, ChunkX, ChunkZ, Opts)
   when is_integer(ChunkX), is_integer(ChunkZ), is_map(Opts) ->
@@ -394,9 +367,7 @@ generate_chunk(#worldgen_records:wg_seed_config{} = SeedConfig, ChunkX, ChunkZ, 
     P10 = run_spawn_stage(P9, SeedConfig),
     finalize_chunk(P10).
 
-%%====================================================================
 %% Internal Helpers
-%%====================================================================
 
 compute_initial_spawns(
     #worldgen_records:proto_chunk{biomes = RawBiomes} = ProtoChunk,

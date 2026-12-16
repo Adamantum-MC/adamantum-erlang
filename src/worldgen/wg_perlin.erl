@@ -56,11 +56,8 @@ octave initialization.
     perm_at/2
 ]}).
 
-%%====================================================================
 %% ImprovedNoise
-%%====================================================================
 
--doc "Create a new `ImprovedNoise` instance from an RNG.".
 -spec improved_new(wg_random:rng()) -> {improved_noise(), wg_random:rng()}.
 improved_new(Rng0) ->
     {D0, Rng1} = wg_random:next_double(Rng0),
@@ -74,12 +71,10 @@ improved_new(Rng0) ->
     PermTuple = list_to_tuple([maps:get(I, ShuffledMap) || I <- lists:seq(0, 255)]),
     {#improved_noise{xo = Xo, yo = Yo, zo = Zo, perm = PermTuple}, Rng4}.
 
--doc "Sample `ImprovedNoise` without Y-smearing.".
 -spec improved_sample(improved_noise(), float(), float(), float()) -> float().
 improved_sample(Noise, X, Y, Z) ->
     improved_sample(Noise, X, Y, Z, 0.0, 0.0).
 
--doc "Sample `ImprovedNoise` with optional vanilla Y-smearing (`YScale`, `YMax`).".
 -spec improved_sample(improved_noise(), float(), float(), float(), float(), float()) -> float().
 improved_sample(#improved_noise{xo = Xo, yo = Yo, zo = Zo, perm = Perm}, X, Y, Z, YScale, YMax) ->
     D = X + Xo,
@@ -104,15 +99,10 @@ improved_sample(#improved_noise{xo = Xo, yo = Yo, zo = Zo, perm = Perm}, X, Y, Z
         end,
     sample_and_lerp(Perm, I, J, K, G, HSmear, L, H).
 
-%%====================================================================
-%% PerlinNoise
-%%====================================================================
 
--doc """
-Create a modern `PerlinNoise` instance using Xoroshiro positional
-hashing (`octave_<n>`). Zero-amplitude octaves are skipped without
-allocating an `ImprovedNoise`.
-""".
+%% PerlinNoise
+
+
 -spec new(wg_random:rng(), integer(), [float()]) -> {perlin_noise(), wg_random:rng()}.
 new(Rng0, FirstOctave, Amplitudes) when is_integer(FirstOctave), is_list(Amplitudes) ->
     {PosFactory, Rng1} = wg_random:fork_positional(Rng0),
@@ -135,11 +125,6 @@ new(Rng0, FirstOctave, Amplitudes) when is_integer(FirstOctave), is_list(Amplitu
     },
     {Perlin, Rng1}.
 
--doc """
-Create a legacy `PerlinNoise` instance matching vanilla's legacy octave
-constructor (`octave 0` first, then `J - 1` down to `0`, consuming
-`262` RNG steps on skipped/zero-amplitude octaves).
-""".
 -spec new_legacy(wg_random:rng(), integer(), [float()]) -> {perlin_noise(), wg_random:rng()}.
 new_legacy(Rng0, FirstOctave, Amplitudes) when is_integer(FirstOctave), is_list(Amplitudes) ->
     FloatAmps = [float(A) || A <- Amplitudes],
@@ -165,56 +150,41 @@ new_legacy(Rng0, FirstOctave, Amplitudes) when is_integer(FirstOctave), is_list(
     },
     {Perlin, Rng2}.
 
--doc """
-Create a legacy `PerlinNoise` from an explicit list of octave indices
-(e.g. `lists:seq(-15, 0)` for `BlendedNoise`).
-""".
 -spec new_legacy_octaves(wg_random:rng(), [integer()]) -> {perlin_noise(), wg_random:rng()}.
 new_legacy_octaves(Rng, [FirstOctave | _] = Octaves) when is_integer(FirstOctave) ->
     new_legacy_octaves(Rng, FirstOctave, length(Octaves)).
 
--doc "Create a legacy `PerlinNoise` with `Count` unit-amplitude octaves starting at `FirstOctave`.".
 -spec new_legacy_octaves(wg_random:rng(), integer(), pos_integer()) -> {perlin_noise(), wg_random:rng()}.
 new_legacy_octaves(Rng, FirstOctave, Count)
   when is_integer(FirstOctave), is_integer(Count), Count > 0 ->
     Amplitudes = lists:duplicate(Count, 1.0),
     new_legacy(Rng, FirstOctave, Amplitudes).
 
--doc "Wrap a noise coordinate modulo `33554432.0` (`2^25`) to prevent float precision loss.".
 -spec wrap(float()) -> float().
 wrap(Coord) ->
     Coord - float(floor(Coord / 33554432.0 + 0.5)) * 33554432.0.
 
--doc "Sample `PerlinNoise` at `{X, Y, Z}` with default Y-smearing disabled.".
 -spec sample(perlin_noise(), float(), float(), float()) -> float().
 sample(#perlin_noise{octaves = Octaves}, X, Y, Z) ->
     sample_octaves_fast(Octaves, X, Y, Z, 0.0).
 
--doc "Sample `PerlinNoise` with explicit `YScale`, `YMax`, and `UseOrigin` parameters.".
 -spec sample(perlin_noise(), float(), float(), float(), float(), float(), boolean()) -> float().
 sample(#perlin_noise{octaves = Octaves}, X, Y, Z, YScale, YMax, UseOrigin) ->
     sample_octaves_full(Octaves, X, Y, Z, YScale, YMax, UseOrigin, 0.0).
 
--doc """
-Return the `ImprovedNoise` for octave index `I` from highest frequency (`0` = octave 0)
-downward, or `undefined` if that octave has zero amplitude.
-""".
 -spec get_octave_noise(perlin_noise(), non_neg_integer()) -> improved_noise() | undefined.
 get_octave_noise(#perlin_noise{octave_tuple = Tuple}, Index)
   when is_integer(Index), Index >= 0, Index < tuple_size(Tuple) ->
     %% Octave 0 is at the end of the tuple (FirstOctave + N - 1 = 0).
     element(tuple_size(Tuple) - Index, Tuple).
 
--doc "Convert an `improved_noise()` or `perlin_noise()` native record to plain Erlang terms for NIF compilation.".
 -spec to_nif_term(improved_noise() | perlin_noise()) -> tuple() | list().
 to_nif_term(#improved_noise{xo = Xo, yo = Yo, zo = Zo, perm = Perm}) ->
     {Xo, Yo, Zo, Perm};
 to_nif_term(#perlin_noise{octaves = Octaves}) ->
     [{to_nif_term(Imp), InputFactor, AmpFactor} || {Imp, InputFactor, AmpFactor} <- Octaves].
 
-%%====================================================================
 %% Internal Helpers
-%%====================================================================
 
 -spec fisher_yates(non_neg_integer(), #{non_neg_integer() => non_neg_integer()}, wg_random:rng()) ->
     {#{non_neg_integer() => non_neg_integer()}, wg_random:rng()}.

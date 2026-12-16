@@ -50,11 +50,8 @@ place copper veins (`Y` in `0..50`, `granite` + `copper_ore` /
 
 -type vein_state() :: #vein_state{}.
 
-%%====================================================================
 %% Public API
-%%====================================================================
 
--doc "Initialize a chunk-local ore veinifier from `#wg_seed_config{}`, `#wg_density_grid{}`, and `#wg_aquifer_inputs{}`.".
 -spec new(
     #worldgen_records:wg_seed_config{},
     #worldgen_records:wg_density_grid{},
@@ -97,12 +94,6 @@ new(
         tuff = wg_blocks:tuff()
     }.
 
--doc """
-Fast section-level rejection check for ore veins.
-
-Returns `false` if section `SecIdx` lies outside `[-60, 50]` or if every
-`vein_toggle` cell corner overlapping the section has `abs(Toggle) < 0.4`.
-""".
 -spec section_has_veins(vein_state(), integer()) -> boolean().
 section_has_veins(#vein_state{toggle_bin = <<>>}, _SecIdx) ->
     false;
@@ -129,12 +120,6 @@ section_has_veins(
             any_corner_above_threshold(0, CornerXZ, CYMin, CYMax, ToggleBin, Grid)
     end.
 
--doc """
-Sample the block ID at a solid (`Density > 0.0`) voxel `{LocalX, WorldY, LocalZ}`.
-
-Returns `DefaultBlock` if outside ore vein regions, or the copper/iron vein
-filler, ore, or raw ore block.
-""".
 -spec sample_block(
     vein_state(),
     0..15,
@@ -235,9 +220,7 @@ sample_block(
             end
     end.
 
-%%====================================================================
 %% Internal Helpers
-%%====================================================================
 
 sample_vein_channel(undefined, _Channel, Bin, Grid, _WX, WY, _WZ, LX, LZ) ->
     wg_noise_chunk:sample_grid_value(Bin, Grid, LX, WY, LZ);

@@ -23,18 +23,8 @@ serialization.
 -define(FULL_SKY_NIBBLES, 16#FF).
 -define(VARINT_2048, <<128, 16>>).
 
-%%====================================================================
 %% Stage API
-%%====================================================================
 
--doc """
-Run the `initialize_light` stage on a `#proto_chunk{}`:
-1. Top-down sky-light column scan (`15` in unobstructed sky, attenuated by
-   transparent blocks, `0` below opaque blocks).
-2. Block-light emitter seeding from `wg_blocks:light_emission/1`.
-3. Populates `#proto_chunk.sky_light`, `#proto_chunk.block_light`, and
-   preliminary `#proto_chunk.light_data`, advancing `status` to `initialize_light`.
-""".
 -spec initialize_light(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}) ->
     #worldgen_records:proto_chunk{}.
 initialize_light(
@@ -55,21 +45,12 @@ initialize_light(
     },
     Proto1#worldgen_records:proto_chunk{light_data = to_light_data(Proto1)}.
 
--doc "Run 6-neighbor BFS light propagation on a single `#proto_chunk{}` (1x1 fallback).".
 -spec propagate_light(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}) ->
     #worldgen_records:proto_chunk{}.
 propagate_light(#worldgen_records:proto_chunk{x = CX, z = CZ} = ProtoChunk, SeedConfig) ->
     OutMap = propagate_light({CX, CZ}, #{{CX, CZ} => ProtoChunk}, SeedConfig),
     maps:get({CX, CZ}, OutMap).
 
--doc """
-Run 6-neighbor BFS light propagation over a 3x3 chunk neighborhood centered at
-`{CenterX, CenterZ}` (`region_3x3` lease).
-
-Propagates sky light and block light across chunk borders into the center chunk,
-packs 2048-byte nibble sections, builds `#packet_records:light_data{}`, and
-advances the center chunk to `status = light`.
-""".
 -spec propagate_light(
     {integer(), integer()},
     #{{integer(), integer()} => #worldgen_records:proto_chunk{}},
@@ -126,11 +107,8 @@ propagate_light({CenterX, CenterZ} = Center, ProtoMap, SeedConfig) ->
     },
     PrepMap#{Center => UpdatedCenter1}.
 
-%%====================================================================
 %% Inspection & Packet Serialization API
-%%====================================================================
 
--doc "Build a Protocol 776 `#packet_records:light_data{}` from a `#proto_chunk{}`.".
 -spec to_light_data(#worldgen_records:proto_chunk{}) -> #packet_records:light_data{}.
 to_light_data(#worldgen_records:proto_chunk{
     min_y = MinY,
@@ -153,17 +131,14 @@ to_light_data(#worldgen_records:proto_chunk{
         block_light_arrays = BlockArrays
     }.
 
--doc "Read sky light (`0..15`) at `{LocalX, WorldY, LocalZ}` from a `#proto_chunk{}`.".
 -spec get_sky_light(#worldgen_records:proto_chunk{}, 0..15, integer(), 0..15, term()) -> 0..15.
 get_sky_light(#worldgen_records:proto_chunk{sky_light = SkyMap}, LocalX, WorldY, LocalZ, _Unused) ->
     get_nibble_from_map(SkyMap, LocalX, WorldY, LocalZ).
 
--doc "Read block light (`0..15`) at `{LocalX, WorldY, LocalZ}` from a `#proto_chunk{}`.".
 -spec get_block_light(#worldgen_records:proto_chunk{}, 0..15, integer(), 0..15, term()) -> 0..15.
 get_block_light(#worldgen_records:proto_chunk{block_light = BlockMap}, LocalX, WorldY, LocalZ, _Unused) ->
     get_nibble_from_map(BlockMap, LocalX, WorldY, LocalZ).
 
--doc "Pack a 4096-entry list or tuple of `0..15` values into a 2048-byte nibble binary.".
 -spec encode_nibble_section([0..15] | tuple()) -> binary().
 encode_nibble_section(Tuple) when is_tuple(Tuple), tuple_size(Tuple) =:= 4096 ->
     list_to_binary([
@@ -173,7 +148,6 @@ encode_nibble_section(Tuple) when is_tuple(Tuple), tuple_size(Tuple) =:= 4096 ->
 encode_nibble_section(List) when is_list(List), length(List) =:= 4096 ->
     encode_nibble_list(List, []).
 
--doc "Decode a nibble (`0..15`) at `{LocalX, LocalY, LocalZ}` (`0..15`) from a 2048-byte binary.".
 -spec decode_nibble_at(binary(), 0..15, 0..15, 0..15) -> 0..15.
 decode_nibble_at(Bin, LocalX, LocalY, LocalZ)
   when is_binary(Bin), byte_size(Bin) =:= 2048,
@@ -185,9 +159,7 @@ decode_nibble_at(Bin, LocalX, LocalY, LocalZ)
         1 -> (Byte bsr 4) band 16#0F
     end.
 
-%%====================================================================
 %% Sky & Block Light Initialization
-%%====================================================================
 
 prepare_sections(MaxSec, MinSec, RawSections, Air) ->
     TopActive = find_top_non_air(MaxSec, MinSec, RawSections),
@@ -398,9 +370,7 @@ init_block_scan(I, Max, Tuple, Atom0) ->
 maybe_put_sec(_SecIdx, empty, Map) -> Map;
 maybe_put_sec(SecIdx, Bin, Map) -> Map#{SecIdx => Bin}.
 
-%%====================================================================
 %% 6-Neighbor BFS Light Propagation (1x1 and 3x3)
-%%====================================================================
 
 find_region_max_active_sec(SecBlocksByChunk, MinSec, MaxSec) ->
     maps:fold(
@@ -709,9 +679,7 @@ extract_center_nibble_map(Center, LightMinSec, LightMaxSec, AtomicsMap, Fallback
         lists:seq(LightMinSec, LightMaxSec)
     ).
 
-%%====================================================================
 %% Nibble Packing / Unpacking
-%%====================================================================
 
 nibbles_to_atomics(Bin) when is_binary(Bin), byte_size(Bin) =:= 2048 ->
     Atom = atomics:new(4096, [{signed, false}]),

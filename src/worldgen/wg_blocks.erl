@@ -110,9 +110,7 @@ pre-resolved common terrain block state IDs stored once in
 -define(FLAG_TRANSPARENT, 16#40).
 -define(FLAG_REPLACEABLE, 16#80).
 
-%%====================================================================
 %% Lifecycle
-%%====================================================================
 
 -spec init() -> ok | {error, term()}.
 init() ->
@@ -148,9 +146,7 @@ ensure_initialized() ->
 max_state_id() ->
     maps:get(max_id, get_table()).
 
-%%====================================================================
 %% Common Terrain Block State IDs
-%%====================================================================
 
 air() -> common_id('minecraft:air').
 cave_air() -> common_id('minecraft:cave_air').
@@ -199,9 +195,7 @@ blackstone() -> common_id('minecraft:blackstone').
 soul_sand() -> common_id('minecraft:soul_sand').
 soul_soil() -> common_id('minecraft:soul_soil').
 
-%%====================================================================
 %% General Lookups
-%%====================================================================
 
 -spec default_state_id(binary() | atom()) -> non_neg_integer().
 default_state_id(Name) when is_binary(Name) ->
@@ -244,9 +238,7 @@ block_name(StateId) ->
 properties(StateId) ->
     block_properties_registry:id_to_properties(StateId).
 
-%%====================================================================
 %% O(1) Predicates
-%%====================================================================
 
 -spec flags(integer()) -> byte().
 flags(Id) when is_integer(Id), Id >= 0 ->
@@ -312,7 +304,6 @@ is_transparent(Id) ->
 is_replaceable(Id) ->
     (flags(Id) band ?FLAG_REPLACEABLE) =/= 0.
 
--doc "Return `true` when block state `Id` belongs to block tag `TagName` (`<<\"#minecraft:...\">>` or `<<\"minecraft:...\">>`).".
 -spec is_in_tag(integer(), binary()) -> boolean().
 is_in_tag(Id, TagName) when is_integer(Id), Id >= 0, is_binary(TagName) ->
     NormTag = normalize_tag_name(TagName),
@@ -330,14 +321,12 @@ is_in_tag(Id, TagName) when is_integer(Id), Id >= 0, is_binary(TagName) ->
 is_in_tag(_, _) ->
     false.
 
--doc "Return the resolved `#{atom() => true}` block-name set for `TagName`.".
 -spec tag_atoms(binary()) -> #{atom() => true}.
 tag_atoms(TagName) when is_binary(TagName) ->
     NormTag = normalize_tag_name(TagName),
     #{tag_sets := TagSets} = get_table(),
     maps:get(NormTag, TagSets, #{}).
 
--doc "Return block light emission (`0..15`) for block state `Id` in O(1).".
 -spec light_emission(integer()) -> 0..15.
 light_emission(Id) when is_integer(Id), Id >= 0 ->
     #{max_id := MaxId, light_emission := Bin} = get_table(),
@@ -348,7 +337,6 @@ light_emission(Id) when is_integer(Id), Id >= 0 ->
 light_emission(_) ->
     0.
 
--doc "Return light attenuation opacity (`0..15`) for block state `Id` in O(1).".
 -spec light_opacity(integer()) -> 0..15.
 light_opacity(Id) when is_integer(Id), Id >= 0 ->
     #{max_id := MaxId, light_opacity := Bin} = get_table(),
@@ -364,9 +352,7 @@ normalize_tag_name(<<"#", Rest/binary>>) ->
 normalize_tag_name(TagName) ->
     TagName.
 
-%%====================================================================
 %% Internal Table Building
-%%====================================================================
 
 get_table() ->
     case persistent_term:get(?PT_KEY, undefined) of
@@ -660,9 +646,7 @@ prepend_range(Atom, Range, RangesAcc) ->
     Existing = maps:get(Atom, RangesAcc, []),
     RangesAcc#{Atom => [Range | Existing]}.
 
-%%====================================================================
 %% Block Classification & Tag Loading
-%%====================================================================
 
 compute_flags(Name, Props, #{
     air := AirSet,

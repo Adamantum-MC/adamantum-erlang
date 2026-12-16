@@ -45,16 +45,12 @@ draining adjacent bodies of water, and records carved voxels in
 
 -type carver_def() :: #carver_def{}.
 
-%%====================================================================
 %% Lifecycle & Registry API
-%%====================================================================
 
--doc "Initialize configured carvers registry from default directory.".
 -spec init() -> ok | {error, term()}.
 init() ->
     init(#{}).
 
--doc "Initialize configured carvers registry with optional `#{carver_dir => Dir}`.".
 -spec init(map()) -> ok | {error, term()}.
 init(Opts) when is_map(Opts) ->
     Dir = case maps:find(carver_dir, Opts) of
@@ -75,12 +71,10 @@ init(Opts) when is_map(Opts) ->
             end
     end.
 
--doc "Return `true` if `wg_carvers` has been initialized.".
 -spec is_initialized() -> boolean().
 is_initialized() ->
     persistent_term:get(?PT_KEY, undefined) =/= undefined.
 
--doc "Ensure `wg_carvers` is initialized, loading defaults if needed.".
 -spec ensure_initialized() -> ok.
 ensure_initialized() ->
     case is_initialized() of
@@ -88,7 +82,6 @@ ensure_initialized() ->
         false -> ok = init()
     end.
 
--doc "Look up a compiled `#carver_def{}` by identifier (e.g. `<<\"minecraft:cave\">>`).".
 -spec get_carver(binary()) -> carver_def().
 get_carver(Name) when is_binary(Name) ->
     ensure_initialized(),
@@ -98,18 +91,14 @@ get_carver(Name) when is_binary(Name) ->
         error -> error({unknown_carver, Name})
     end.
 
--doc "Return all loaded configured carver definitions keyed by identifier.".
 -spec all_carvers() -> #{binary() => carver_def()}.
 all_carvers() ->
     ensure_initialized(),
     #{carvers := Map} = persistent_term:get(?PT_KEY),
     Map.
 
-%%====================================================================
 %% Stage Execution & Bitmask Inspection
-%%====================================================================
 
--doc "Execute the `carvers` stage on `#proto_chunk{}`.".
 -spec apply_carvers(#worldgen_records:proto_chunk{}, #worldgen_records:wg_seed_config{}) ->
     #worldgen_records:proto_chunk{}.
 apply_carvers(
@@ -175,7 +164,6 @@ apply_carvers(
         carver_mask = MaskBin
     }.
 
--doc "Check whether local `{LocalX, WorldY, LocalZ}` was carved in `ProtoChunk` or `MaskBin`.".
 -spec is_carved(#worldgen_records:proto_chunk{} | binary() | undefined, integer(), 0..15, integer(), 0..15) ->
     boolean().
 is_carved(#worldgen_records:proto_chunk{carver_mask = Mask, min_y = MinY}, _MinYArg, LocalX, WorldY, LocalZ) ->
@@ -202,16 +190,13 @@ is_carved(MaskBin, MinY, LocalX, WorldY, LocalZ)
 is_carved(_, _, _, _, _) ->
     false.
 
--doc "Count total carved voxels in a packed `#proto_chunk.carver_mask` binary.".
 -spec carved_count(binary() | undefined) -> non_neg_integer().
 carved_count(undefined) ->
     0;
 carved_count(MaskBin) when is_binary(MaskBin) ->
     count_bits_bin(MaskBin, 0).
 
-%%====================================================================
 %% Carver Execution
-%%====================================================================
 
 collect_chunk_carvers(RawBiomes) ->
     BiomeIds = maps:fold(
@@ -722,9 +707,7 @@ is_replaceable_for_carver(BlockId, Tags) when is_list(Tags) ->
 is_replaceable_for_carver(BlockId, _) ->
     wg_blocks:is_solid(BlockId).
 
-%%====================================================================
 %% Mask Packing
-%%====================================================================
 
 pack_carver_mask(MaskMap, _MinY, Height) when map_size(MaskMap) =:= 0 ->
     ByteLen = (Height * 256 + 7) div 8,
@@ -758,9 +741,7 @@ count_bits_bin(<<B:8, Rest/binary>>, Acc) ->
 popcount8(0) -> 0;
 popcount8(B) -> (B band 1) + popcount8(B bsr 1).
 
-%%====================================================================
 %% RNG, Providers & JSON Loading
-%%====================================================================
 
 carver_salt(Name) ->
     <<S:64/signed-integer, _/binary>> = crypto:hash(md5, Name),

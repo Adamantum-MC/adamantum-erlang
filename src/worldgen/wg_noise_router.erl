@@ -48,11 +48,6 @@ their cache IDs across channels.
     ridges := float()
 }.
 
--doc """
-Build a `#wg_noise_router{}` from seed, `legacy_random_source`, loaded
-`#wg_noise_params{}`, loaded `wg_density` registry, and the `noise_router`
-JSON map from `noise_settings/*.json`.
-""".
 -spec build(
     integer(),
     boolean(),
@@ -66,11 +61,6 @@ build(Seed, LegacyRandomSource, NoiseParams, DensityRegistry, NoiseRouterJson) -
     ),
     Router.
 
--doc """
-Build a `#wg_noise_router{}` and also return `{PosFactory, Noises}` so
-downstream compilers (such as `wg_surface`) reuse the exact same seeded
-63 `NormalNoise` instances without re-instantiating them.
-""".
 -spec build_with_env(
     integer(),
     boolean(),
@@ -134,7 +124,6 @@ build_with_env(Seed, LegacyRandomSource, NoiseParams, DensityRegistry, NoiseRout
     },
     {Router, PosFactory, Noises}.
 
--doc "Sample a single router channel at `{X, Y, Z}` using a fresh evaluation cache.".
 -spec sample_channel(
     #worldgen_records:wg_noise_router{}, channel(), integer(), integer(), integer()
 ) -> float().
@@ -142,7 +131,6 @@ sample_channel(#worldgen_records:wg_noise_router{} = Router, Channel, X, Y, Z) -
     {Val, _Cache} = sample_channel(Router, Channel, X, Y, Z, wg_density:new_cache()),
     Val.
 
--doc "Sample a single router channel at `{X, Y, Z}` threading a `wg_density:eval_cache()`.".
 -spec sample_channel(
     #worldgen_records:wg_noise_router{},
     channel(),
@@ -155,7 +143,6 @@ sample_channel(#worldgen_records:wg_noise_router{} = Router, Channel, X, Y, Z, C
     Ast = channel_ast(Router, Channel),
     wg_density:eval(Ast, X, Y, Z, Cache).
 
--doc "Sample all 6 biome climate channels at `{X, Y, Z}` sharing a single cache.".
 -spec sample_climate(
     #worldgen_records:wg_noise_router{}, integer(), integer(), integer()
 ) -> climate_sample().
@@ -176,9 +163,7 @@ sample_climate(#worldgen_records:wg_noise_router{} = Router, X, Y, Z) ->
         ridges => Ridges
     }.
 
-%%====================================================================
 %% Internal Helpers
-%%====================================================================
 
 -spec instantiate_noises(
     integer(),
